@@ -19,3 +19,4 @@ locks, add a row; when one is superseded, strike it (`~~...~~`) or mark it
 
 | When | Decision | Full reasoning |
 |------|----------|----------------|
+| 2026-11-30 | **The Gmail reader and the council email digest live here**, as the first standalone module. This replaces the server-ops decision of 2026-10-14, which came before this project existed. The OAuth token goes in the server-ops `gmail/` config folder, already denied to sessions; cron reads it, and the owner runs consent by hand. Raw mail stays outside git. Summaries come from a tool-less `claude -p`. Cron runs through server-ops stamp/health. job-search reads the output files only. Rejected: keeping it in server-ops (duplicates the digest stages, needs a second OAuth client), and a token under a knowledge-distillery config folder (no deny rule covers it). [unverifiable] | `docs/SPEC_email_source.md` |
