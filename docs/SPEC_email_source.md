@@ -14,9 +14,9 @@ The Gmail reader and the councillor email digest move to knowledge-distillery. T
 
 ## Conditions
 
-1. **Token custody.** The OAuth token lives in `~/.config/server-ops/gmail/`. Every Claude session on the box is already blocked from reading that folder (the Read and Bash denies and the sandbox `denyRead` in `server-ops/security/claude-permissions.json`), so no rule change is needed. The owner runs the consent step himself, as a `!` command or over SSH, and the token is written straight there. Only the cron job, which runs as `opc` outside Claude, reads it.
+1. **Token custody.** The OAuth token lives in `~/.config/server-ops/gmail/`. Every Claude session on the box is already blocked from that folder by the box-wide Read and Bash deny rules (`server-ops/security/claude-permissions.json`), so no rule change is needed. The sandbox `denyRead` covers it too, but only where the sandbox is enabled (edmonton-land-value so far). The owner runs the consent step himself, as a `!` command or over SSH, and the token is written straight there. Only the cron job, which runs as `opc` outside Claude, reads it.
    - Rejected: `~/.config/knowledge-distillery/`. Nothing denies that path, so this project's own auto-mode threads, which handle untrusted mail text, could read the token.
-   - Deny rules match command text only, so a session that runs the fetcher would read the token through Python. Test the fetcher against saved fixture messages, never against the live mailbox.
+   - Deny rules match command text only. Without the sandbox, a session that runs the fetcher would read the token through Python. Test the fetcher against saved fixture messages, never against the live mailbox.
 2. **Scope.** `gmail.readonly` grants read access to the whole mailbox, not one label. This is the most sensitive credential on the box after `gh`.
 3. **Raw mail stays out of git.** It holds personal unsubscribe and manage links, and git history is permanent. Store raw messages on the box outside any repo. Commit only extracted text, with tracking and unsubscribe links stripped, to `knowledge-distillery-data`.
 4. **Untrusted input.** The `+council` alias is guessable, so anyone can land mail under that label. Summarise with a tool-less `claude -p` and a JSON schema, with no tools and no network in the step that reads mail bodies.
