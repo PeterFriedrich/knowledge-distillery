@@ -18,6 +18,8 @@ symptom and re-measure the stated cause before acting on it.
 
 ### Waiting on the owner
 
+- [ ] **Owner runs:** archive `PeterFriedrich/ai-safety-discourse` and `PeterFriedrich/ai-safety-discourse-data` on GitHub (Settings → Archive this repository); folded into this project 2026-12-10, nothing was built there · confirm: `gh api repos/PeterFriedrich/ai-safety-discourse --jq .archived` · no deadline · since 2026-12-10
+
 - [ ] **Parked (owner, 2026-12-08): pick the email route for the Gmail reader.** Recommendation on the table: newsletters forward (Gmail filter) to a second, dedicated Gmail, read with Personal-mode OAuth `gmail.readonly`, so a leaked token exposes only forwarded mail. Fallback: IMAP app password on that second account (can also send mail). Rejected for cost: Cloudflare Email Routing and a mail server on the box (both need a paid domain). `docs/SPEC_email_source.md` gets updated once he picks · since 2026-12-01
 
 - [ ] **Owner runs:** `copy the existing reportcast code (v0.2) into ~/knowledge-distillery/reportcast/ on the box, or push it to a branch named reportcast-v0.2 on PeterFriedrich/knowledge-distillery` — it isn't on the box or GitHub yet, and the project's first module can't be built without it · confirm: `ls ~/knowledge-distillery/reportcast/ || gh api repos/PeterFriedrich/knowledge-distillery/branches/reportcast-v0.2 --jq .name` · blocks all build work, no deadline · since 2026-11-26

@@ -48,11 +48,17 @@ checked when the ingest module is built. Starting list:
 - Newsletters: e.g. the AI Safety Newsletter and Import AI (through the parked
   Gmail reader, `docs/SPEC_email_source.md`, or their RSS where offered).
 - Papers: arXiv new submissions matching the filter profile.
-- Later, if the owner wants: Discord servers he is in (from the
-  `ai-safety-discourse` scope).
+- Later, if the owner wants: Discord servers he is in (carried over from
+  `ai-safety-discourse`).
+
+## ai-safety-discourse is folded in
+
+Owner, 2026-12-10: the AI safety feed reader lives here, not in
+`ai-safety-discourse` (public) and `ai-safety-discourse-data` (private). Both
+were the bare project template with nothing built, so nothing moves; the owner
+archives them on GitHub. Its one scope idea not already above, Discord
+servers, is in the source list.
 
 ## Open
 
-- What happens to `ai-safety-discourse`, an unstarted repo scoped as an AI
-  safety feed reader, which this focus overlaps (owner to decide).
 - Digest cadence (daily vs weekly) and length.
