@@ -1,8 +1,9 @@
 # Sibling projects: who owns which source text, and which tool
 
 Agreed by the owner 2026-12-10 (`docs/DECISIONS.md` row of that date). Three
-projects on the box turn documents into text that Claude sessions read. This
-is how they stay out of each other's way. **Read it before building an
+projects on the box turn documents into text that Claude sessions read, and a
+fourth (`ai-safety`) reads what this one produces. This is how they stay out
+of each other's way. **Read it before building an
 extractor, OCR step, search index, or a new home for source text.**
 
 ## 1. One home per kind of source
@@ -12,6 +13,11 @@ extractor, OCR step, search index, or a new home for source text.**
 | Civic and municipal documents (council docs, bylaws, rate tables, annual reports) | `civic-docs-index-data` | `civic-docs-index` |
 | Tutoring material: high school textbooks, answer keys, review packages, student notes | `tutoring-sources` | `chemistry-sim` (set it up); `physics-sim` and the other sims read and add |
 | The owner's own learning books (ML, engineering), feeds, podcast transcripts, commissioned reports | `knowledge-distillery-data` | `knowledge-distillery` |
+
+**Readers of our output.** `ai-safety` (private; box session `ai-safety`) reads
+the AI safety digests this project writes to `knowledge-distillery-data`, and
+owns the filter profile that decides what is relevant; it tells us when the
+profile changes. The interface is `docs/SPEC_ai_safety_focus.md`.
 
 A document goes to one home. A project that needs one held elsewhere reads it
 there, or asks that home's owner to add it (civic-docs-index: its
@@ -51,4 +57,4 @@ needs is when it moves to a shared package, not before.
   used, because they email the owner.
 - When it is not live, a line in the owner repo's `TODO.md` via a PR.
 - A change to this protocol is a PR to this file, and the change is sent to
-  each owner session in the table above.
+  each owner session in the tables above and to `ai-safety`.
