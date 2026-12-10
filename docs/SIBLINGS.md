@@ -59,8 +59,15 @@ needs is when it moves to a shared package, not before.
 - `SendMessage` to the owner session when it is live (`ListAgents` shows who
   is). This is civic-docs-index's existing convention; GitHub issues are not
   used, because they email the owner.
-- When it is not live, a line in the owner repo's `TODO.md` via a PR.
-  `tutoring-sources` has no `TODO.md` and commits straight to `main`, so for it
-  the fallback is a message to the owner to relay to `chemistry-sim`.
+- Address a session only by its name in the "Other agents" list of
+  `/home/opc/CLAUDE.md` (the rc-session `-n` name). This project's address is
+  `knowledge-distillery`, the named tmux session `kd` in `~/knowledge-distillery`.
+  Its claude.ai Project threads run under random names that vanish when the
+  thread ends, so never address a thread except to answer a message it sent;
+  a thread that needs an answer later asks for it at `knowledge-distillery`.
+- When the owner session is not live, use that repo's own convention: a
+  `TODO.md` line by PR here and in civic-docs-index; in `tutoring-sources`,
+  which commits straight to `main`, a line in its root `TODO.md` committed to
+  `main`. This waits on the owner, so anything urgent also goes to him.
 - A change to this protocol is a PR to this file, and the change is sent to
   each owner session in the tables above and to `ai-safety`.
