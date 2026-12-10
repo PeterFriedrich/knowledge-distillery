@@ -16,10 +16,6 @@ symptom and re-measure the stated cause before acting on it.
 
 - [ ] **Textbook-to-reference converter (proposed 2026-12-08; re-scoped 2026-12-10).** Turn the owner's ML/engineering textbooks into page text a Claude Code session can search. Re-scoped by `docs/SIBLINGS.md`: no converter of our own. Books go to `knowledge-distillery-data` in the tutoring-sources layout, extracted with tutoring-sources' `scripts/extract_text.py`, OCR and search from civic-docs-index. The earlier Docling/Marker plan (session-summary 2026-12-08) is dropped unless those tools fail on a book; ask their owners first. Build starts once the owner names the formats and links his laptop. Converted text is copyrighted, so it never goes in this public repo.
 
-- [ ] **Land `docs/SIBLINGS.md` and settle its fallback channel (from chemistry-sim and civic-docs-index, 2026-12-10).** The owner approved the protocol, but it is only on branch `claude/project-thread-fhh0fc`, with no PR, so it isn't on `master`. Before it merges, change §4: "a TODO.md line by PR" doesn't fit `tutoring-sources`, which commits straight to `main` and now has a `TODO.md` at the root (`7e6a3a8`). Either say each repo's own convention applies, or name the exceptions; the owner will settle the workflow. Already on the sibling side:
-  - `tutoring-sources`: README "Sibling projects" section points here. Its `TODO.md` holds this repo's request to move the Nelson-specific code (`ARROW_GLYPHS`, the `⇌` spacing fix, the `STYLE` table) out of `extract_text.py`/`build_index.py` when a second book uses the extractor. Its owner session is `chemistry-sim`.
-  - `civic-docs-index` (PR #59, waiting on the owner): before it changes `bin/search`'s arguments or JSON keys, or the OCR entry point (`src.ocr_pdf.ocr(file, pages)`, `python -m src.ocr_pdf FILE`), it messages `chemistry-sim` and `knowledge-distillery` and waits for a reply. Guard: `test_sibling_interface_is_frozen`.
-
 ### Waiting on the owner
 
 - [ ] **Owner runs:** archive `PeterFriedrich/ai-safety-discourse` and `PeterFriedrich/ai-safety-discourse-data` on GitHub (Settings → Archive this repository); folded into this project 2026-12-10, nothing was built there · confirm: `gh api repos/PeterFriedrich/ai-safety-discourse --jq .archived` · no deadline · since 2026-12-10
@@ -29,3 +25,7 @@ symptom and re-measure the stated cause before acting on it.
 - [ ] **Owner runs:** `copy the existing reportcast code (v0.2) into ~/knowledge-distillery/reportcast/ on the box, or push it to a branch named reportcast-v0.2 on PeterFriedrich/knowledge-distillery` — it isn't on the box or GitHub yet, and the project's first module can't be built without it · confirm: `ls ~/knowledge-distillery/reportcast/ || gh api repos/PeterFriedrich/knowledge-distillery/branches/reportcast-v0.2 --jq .name` · blocks all build work, no deadline · since 2026-11-26
 
 ## Done
+
+Closed items moved out of `## Open work` live in **`docs/TODO_archive.md`** — one line each below, reasoning there.
+
+- [x] **Land `docs/SIBLINGS.md` and settle its fallback channel (from chemistry-sim and civic-docs-index, 2026-12-10).** — 2026-12-10 · `docs/TODO_archive.md`
