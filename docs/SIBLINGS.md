@@ -42,11 +42,15 @@ So any session can read any home with the same habits:
 
 | Tool | Owner | Where |
 |---|---|---|
-| PDF text layer to page text (sub/superscripts, math glyphs) | `tutoring-sources` | `scripts/extract_text.py` |
+| PDF text layer to page text for books with math and chemistry (sub/superscripts, math glyphs) | `tutoring-sources` | `scripts/extract_text.py` |
+| PDF ingest for civic documents (check, keep, extract, record; plain text layer) | `civic-docs-index` | `src/ingest_pdf.py` |
 | OCR fallback for image-only pages | `civic-docs-index` | `src/ocr_pdf.py` |
 | FTS5 index and search CLI | `civic-docs-index` | `src/build_index.py`, `src/search.py`, `bin/search` |
 
-Before building a new extractor, OCR step or search, message the tool's owner:
+Each existing pipeline keeps its own extractor; a new home or project picks the
+one that fits its documents (books with formulas: tutoring-sources; plain
+prose: civic-docs-index). Before building a new extractor, OCR step or search,
+message the tool's owner:
 a fix or an option there beats a second copy here. A tool that a third project
 needs is when it moves to a shared package, not before.
 
@@ -56,5 +60,7 @@ needs is when it moves to a shared package, not before.
   is). This is civic-docs-index's existing convention; GitHub issues are not
   used, because they email the owner.
 - When it is not live, a line in the owner repo's `TODO.md` via a PR.
+  `tutoring-sources` has no `TODO.md` and commits straight to `main`, so for it
+  the fallback is a message to the owner to relay to `chemistry-sim`.
 - A change to this protocol is a PR to this file, and the change is sent to
   each owner session in the tables above and to `ai-safety`.
