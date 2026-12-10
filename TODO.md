@@ -16,6 +16,10 @@ symptom and re-measure the stated cause before acting on it.
 
 - [ ] **Textbook-to-reference converter (proposed 2026-12-08, not started).** Turn textbooks into clean, chunked Markdown that a Claude Code session can grep and search as reference. Plan sent to the owner in the "Convert textbooks into machine-readable form" thread; build starts once he names the formats (EPUB / born-digital PDF / scans) and links his laptop. Owner, 2026-12-08: it is a module here; raw books and conversion live on his laptop. Converted text is copyrighted, so it never goes in this public repo.
 
+- [ ] **Land `docs/SIBLINGS.md` and settle its fallback channel (from chemistry-sim and civic-docs-index, 2026-12-10).** The owner approved the protocol, but it is only on branch `claude/project-thread-fhh0fc`, with no PR, so it isn't on `master`. Before it merges, change §4: "a TODO.md line by PR" doesn't fit `tutoring-sources`, which commits straight to `main` and now has a `TODO.md` at the root (`7e6a3a8`). Either say each repo's own convention applies, or name the exceptions; the owner will settle the workflow. Already on the sibling side:
+  - `tutoring-sources`: README "Sibling projects" section points here. Its `TODO.md` holds this repo's request to move the Nelson-specific code (`ARROW_GLYPHS`, the `⇌` spacing fix, the `STYLE` table) out of `extract_text.py`/`build_index.py` when a second book uses the extractor. Its owner session is `chemistry-sim`.
+  - `civic-docs-index` (PR #59, waiting on the owner): before it changes `bin/search`'s arguments or JSON keys, or the OCR entry point (`src.ocr_pdf.ocr(file, pages)`, `python -m src.ocr_pdf FILE`), it messages `chemistry-sim` and `knowledge-distillery` and waits for a reply. Guard: `test_sibling_interface_is_frozen`.
+
 ### Waiting on the owner
 
 - [ ] **Owner runs:** archive `PeterFriedrich/ai-safety-discourse` and `PeterFriedrich/ai-safety-discourse-data` on GitHub (Settings → Archive this repository); folded into this project 2026-12-10, nothing was built there · confirm: `gh api repos/PeterFriedrich/ai-safety-discourse --jq .archived` · no deadline · since 2026-12-10
