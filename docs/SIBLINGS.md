@@ -1,0 +1,66 @@
+# Sibling projects: who owns which source text, and which tool
+
+Agreed by the owner 2026-12-10 (`docs/DECISIONS.md` row of that date). Three
+projects on the box turn documents into text that Claude sessions read, and a
+fourth (`ai-safety`) reads what this one produces. This is how they stay out
+of each other's way. **Read it before building an
+extractor, OCR step, search index, or a new home for source text.**
+
+## 1. One home per kind of source
+
+| Kind of source | Home (private text) | Owner session |
+|---|---|---|
+| Civic and municipal documents (council docs, bylaws, rate tables, annual reports) | `civic-docs-index-data` | `civic-docs-index` |
+| Tutoring material: high school textbooks, answer keys, review packages, student notes | `tutoring-sources` | `chemistry-sim` (set it up); `physics-sim` and the other sims read and add |
+| The owner's own learning books (ML, engineering), feeds, podcast transcripts, commissioned reports | `knowledge-distillery-data` | `knowledge-distillery` |
+
+**Readers of our output.** `ai-safety` (private; box session `ai-safety`) reads
+the AI safety digests this project writes to `knowledge-distillery-data`, and
+owns the filter profile that decides what is relevant; it tells us when the
+profile changes. The interface is `docs/SPEC_ai_safety_focus.md`.
+
+A document goes to one home. A project that needs one held elsewhere reads it
+there, or asks that home's owner to add it (civic-docs-index: its
+`docs/WANTED.md`). Copies are not made across homes.
+
+## 2. One format everywhere
+
+So any session can read any home with the same habits:
+
+- `manifest.csv`: one row per source file, with its `sha256`, so a
+  re-extraction is checked against the same bytes. Source files (PDFs, scans)
+  are never committed.
+- Page text one file per PDF page, `text/<source_id>/p0012.txt` = PDF page 12,
+  so a citation is `source_id` + page. (civic-docs-index predates this and
+  keeps `=== page N ===` blocks in one file; same citation, no migration asked.)
+- `index/<source_id>/toc.md`: chapter, section, page range. Read it before
+  grepping a book.
+- Search: SQLite FTS5 rebuilt from the text, with a JSON command line runnable
+  from any folder, as in civic-docs-index `docs/SPEC_search.md`.
+
+## 3. Each tool has one owner; the others reuse it
+
+| Tool | Owner | Where |
+|---|---|---|
+| PDF text layer to page text for books with math and chemistry (sub/superscripts, math glyphs) | `tutoring-sources` | `scripts/extract_text.py` |
+| PDF ingest for civic documents (check, keep, extract, record; plain text layer) | `civic-docs-index` | `src/ingest_pdf.py` |
+| OCR fallback for image-only pages | `civic-docs-index` | `src/ocr_pdf.py` |
+| FTS5 index and search CLI | `civic-docs-index` | `src/build_index.py`, `src/search.py`, `bin/search` |
+
+Each existing pipeline keeps its own extractor; a new home or project picks the
+one that fits its documents (books with formulas: tutoring-sources; plain
+prose: civic-docs-index). Before building a new extractor, OCR step or search,
+message the tool's owner:
+a fix or an option there beats a second copy here. A tool that a third project
+needs is when it moves to a shared package, not before.
+
+## 4. The channel
+
+- `SendMessage` to the owner session when it is live (`ListAgents` shows who
+  is). This is civic-docs-index's existing convention; GitHub issues are not
+  used, because they email the owner.
+- When it is not live, a line in the owner repo's `TODO.md` via a PR.
+  `tutoring-sources` has no `TODO.md` and commits straight to `main`, so for it
+  the fallback is a message to the owner to relay to `chemistry-sim`.
+- A change to this protocol is a PR to this file, and the change is sent to
+  each owner session in the tables above and to `ai-safety`.
