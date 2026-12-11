@@ -64,6 +64,10 @@ output text. When it would, the owner also messages each reader session
 tool and commit that produced its text (`extractor`, `extractor_commit`), so a
 home can list which sources a method change makes stale.
 
+Where the logs are: `tutoring-sources` README "Method changes" (adopted
+2026-12-11, `6ac5d67`, backfilled from 2026-12-10). civic-docs-index: not yet
+asked.
+
 ## 4. The channel
 
 - `SendMessage` to the owner session when it is live (`ListAgents` shows who
