@@ -65,8 +65,12 @@ tool and commit that produced its text (`extractor`, `extractor_commit`), so a
 home can list which sources a method change makes stale.
 
 Where the logs are: `tutoring-sources` README "Method changes" (adopted
-2026-12-11, `6ac5d67`, backfilled from 2026-12-10). civic-docs-index: not yet
-asked.
+2026-12-11, `6ac5d67`, backfilled from 2026-12-10). civic-docs-index `docs/METHOD_CHANGES.md` (adopted
+2026-12-11, PR #61, baseline `f6b6da5`). Its manifest gained `extractor` and
+`extractor_commit` on 2026-12-11 (PR #62): `extractor_commit` may end
+`-dirty` (uncommitted extraction edits or an unpinned pypdf) or `-unmerged`
+(HEAD not on its origin/master); earlier rows stay blank, and a manifest
+without the columns yet counts as blank.
 
 ## 4. The channel
 
