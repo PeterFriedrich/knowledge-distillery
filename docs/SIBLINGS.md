@@ -28,7 +28,8 @@ there, or asks that home's owner to add it (civic-docs-index: its
 So any session can read any home with the same habits:
 
 - `manifest.csv`: one row per source file, with its `sha256`, so a
-  re-extraction is checked against the same bytes. Source files (PDFs, scans)
+  re-extraction is checked against the same bytes, and the `extractor` and
+  `extractor_commit` that made its text (§3). Source files (PDFs, scans)
   are never committed.
 - Page text one file per PDF page, `text/<source_id>/p0012.txt` = PDF page 12,
   so a citation is `source_id` + page. (civic-docs-index predates this and
@@ -53,6 +54,15 @@ prose: civic-docs-index). Before building a new extractor, OCR step or search,
 message the tool's owner:
 a fix or an option there beats a second copy here. A tool that a third project
 needs is when it moves to a shared package, not before.
+
+**Method changes are recorded, not just announced.** A tool owner keeps a
+dated log of changes to how its tool turns sources into text, in its own repo
+(a "Method changes" section of its README, or `docs/METHOD_CHANGES.md`): one
+line per change with the commit, and whether re-extracting would change the
+output text. When it would, the owner also messages each reader session
+(`knowledge-distillery`, `chemistry-sim`). Each `manifest.csv` row records the
+tool and commit that produced its text (`extractor`, `extractor_commit`), so a
+home can list which sources a method change makes stale.
 
 ## 4. The channel
 
