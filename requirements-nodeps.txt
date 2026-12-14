@@ -1,0 +1,6 @@
+# Installed with --no-deps (bootstrap.sh, tests.yml). PyMuPDF 2.2 otherwise
+# pulls onnxruntime, numpy and networkx (~150 MB) for layout add-ons that
+# src/extract_text.py doesn't use. Imports of these carry
+# `# noqa: requirements`, since check_requirements.py reads requirements.txt only.
+# PyMuPDF is AGPL-3.0: fine run on our own box; never serve it to others.
+pymupdf==2.2
