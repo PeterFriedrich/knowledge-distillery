@@ -27,10 +27,12 @@ fi
 echo "venv: $(.venv/bin/python --version)"
 if command -v uv >/dev/null 2>&1; then
   uv pip install -q --python .venv/bin/python -r requirements.txt
+  uv pip install -q --python .venv/bin/python --no-deps -r requirements-nodeps.txt
 else
   # A venv uv made has no pip; give it one rather than fail on a machine without uv.
   .venv/bin/python -m pip --version >/dev/null 2>&1 || .venv/bin/python -m ensurepip >/dev/null
   .venv/bin/python -m pip install -q -r requirements.txt
+  .venv/bin/python -m pip install -q --no-deps -r requirements-nodeps.txt
 fi
 .venv/bin/python -m pytest tests/ -q
 .venv/bin/python scripts/check_doc_citations.py
