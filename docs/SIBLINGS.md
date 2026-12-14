@@ -43,7 +43,7 @@ So any session can read any home with the same habits:
 
 | Tool | Owner | Where |
 |---|---|---|
-| PDF text layer to page text for books with math and chemistry (sub/superscripts, math glyphs) | `tutoring-sources` | `scripts/extract_text.py` |
+| PDF text layer to page text for books with math and chemistry (sub/superscripts, math glyphs); book index (`toc.md`); reading EPUB | `tutoring-sources` until the port lands, then `knowledge-distillery` (owner, 2026-12-14) | `scripts/extract_text.py`, `build_index.py`, `build_epub.py`; moving to `src/` here |
 | PDF ingest for civic documents (check, keep, extract, record; plain text layer) | `civic-docs-index` | `src/ingest_pdf.py` |
 | OCR fallback for image-only pages | `civic-docs-index` | `src/ocr_pdf.py` |
 | FTS5 index and search CLI | `civic-docs-index` | `src/build_index.py`, `src/search.py`, `bin/search` |
