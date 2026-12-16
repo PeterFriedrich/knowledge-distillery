@@ -1,4 +1,8 @@
-"""Book profile: Nelson Chemistry 12 (nelson-chem12 in tutoring-sources)."""
+"""Shared Nelson glyph maps and line fixes for src/extract_text.py.
+
+Checked on Nelson Chemistry 12; the book profiles nelson_chem12 and
+nelson_chem11 build on these. `--profile nelson` is enough for extraction.
+"""
 import re
 
 # Nelson's ArrowFont (one embedded copy, Fontographer, WinAnsi, no ToUnicode)

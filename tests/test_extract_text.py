@@ -55,3 +55,45 @@ def test_cli_refuses_to_run_without_out(tmp_path):
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode != 0 and "--out" in r.stderr
     assert not (tmp_path / "text").exists()
+
+
+def _index(tmp_path, pdf, profile=None):
+    cmd = [sys.executable, "-I", str(ROOT / "src/build_book_index.py"), str(pdf), "book",
+           "--out", str(tmp_path / "home")] + (["--profile", profile] if profile else [])
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def test_outline_toc_ranges_and_page_labels(tmp_path):
+    doc = pymupdf.open()
+    for _ in range(6):
+        doc.new_page()
+    doc.set_toc([[1, "Part One\r", 1], [2, "Chapter 1", 2], [2, "Chapter 2", 4], [1, "Index", 6]])
+    doc.set_page_labels([{"startpage": 0, "prefix": "", "style": "D", "firstpagenum": 10}])
+    doc.save(tmp_path / "b.pdf")
+    assert _index(tmp_path, tmp_path / "b.pdf").returncode == 0
+    toc = (tmp_path / "home/index/book/toc.md").read_text().splitlines()
+    assert toc[-4:] == ["- Part One — p0001–p0005 [10–14]",
+                        "  - Chapter 1 — p0002–p0003 [11–12]",
+                        "  - Chapter 2 — p0004–p0005 [13–14]",
+                        "- Index — p0006–p0006 [15–15]"]
+
+
+def test_outline_toc_reads_printed_page_from_profile_pattern(tmp_path):
+    doc = pymupdf.open()
+    for _ in range(2):
+        doc.new_page()
+    doc.set_toc([[1, "Chapter 1", 1]])
+    doc.save(tmp_path / "b.pdf")
+    text = tmp_path / "home/text/book"
+    text.mkdir(parents=True)
+    (text / "p0001.txt").write_text("12 Chapter 1\nbody\n")
+    (text / "p0002.txt").write_text("The Nature of Matter 13\nbody\n")
+    assert _index(tmp_path, tmp_path / "b.pdf", "nelson_chem11").returncode == 0
+    assert (tmp_path / "home/index/book/toc.md").read_text().splitlines()[-1] == \
+        "- Chapter 1 — p0001–p0002 [12–13]"
+
+
+def test_index_without_outline_or_profile_fails_loudly(tmp_path):
+    _pdf(tmp_path / "b.pdf", ["words"])
+    r = _index(tmp_path, tmp_path / "b.pdf")
+    assert r.returncode != 0 and "no outline" in r.stderr
