@@ -159,7 +159,14 @@ def line_text(spans, profile=None):
     return text
 
 
+# A span drawn with neither fill nor stroke is render mode 3: an OCR layer
+# laid under a scan. Kept by default (Nelson Chemistry 12 has hidden layers,
+# p0747); a profile with SKIP_INVISIBLE_TEXT = True drops it.
+DRAWN = pymupdf.mupdf.FZ_STEXT_FILLED | pymupdf.mupdf.FZ_STEXT_STROKED
+
+
 def page_text(page, profile=None):
+    skip_hidden = getattr(profile, "SKIP_INVISIBLE_TEXT", False)
     lines = []
     for block in page.get_text("dict")["blocks"]:
         # MuPDF starts a new line at a stacked script (the "(aq)" under the
@@ -168,7 +175,8 @@ def page_text(page, profile=None):
         # MuPDF's order. Consecutive text lines don't overlap.
         rows = []
         for line in block.get("lines", []):
-            spans = [dict(s) for s in line["spans"] if s["text"]]
+            spans = [dict(s) for s in line["spans"] if s["text"]
+                     and not (skip_hidden and not s["char_flags"] & DRAWN)]
             if not spans:
                 continue
             y0, y1 = line["bbox"][1], line["bbox"][3]
