@@ -14,7 +14,8 @@ EPUBs are built twice, by tutoring-sources' build_epub.py as it was at 84fb2b0
 file in the two zips must match, apart from the dcterms:modified time stamp,
 the identifier of a build narrowed by --first/--last (now distinct per range), and
 one deliberate change: a page with no printed number in its footer, which the
-old code called "PDF page N", is now named from the PDF's page label.
+old code called "PDF page N", is now named from the PDF's page label. Later
+deliberate fixes are applied to the old builder's text first (OLD_EPUB_FIXES).
 Exit 0 when every book matches.
 """
 import filecmp
@@ -42,6 +43,14 @@ TS_COMMIT = "84fb2b0"
 EPUBS = [  # (source_id, heading, options): Unit 5 as built on 2026-12-11; Chapter 7 has ⇌
     ("nelson-chem12", "Unit 5", ["--extra", "798,811,812", "--whole", "798"]),
     ("nelson-chem12", "Chapter 7", ["--last", "430"]),
+]
+# Deliberate fixes since the port, applied to the old builder's text before it runs so the
+# rest of its output must still match byte for byte. Each must match exactly once.
+OLD_EPUB_FIXES = [
+    # 2026-12-17: a fill with opacity 0 no longer hides the text under it.
+    ('(d.get("fill_opacity") or 1) > 0.9', '(1 if d.get("fill_opacity") is None else d["fill_opacity"]) > 0.9'),
+    # 2026-12-17: a row repeating the previous kept row is no longer dropped.
+    ("if not plain.strip() or plain == last:", "if not plain.strip():"),
 ]
 
 
@@ -84,6 +93,13 @@ def check_epubs(tmp):
         (old / f).parent.mkdir(parents=True, exist_ok=True)
         (old / f).write_bytes(subprocess.run(["git", "-C", str(TS), "show", f"{TS_COMMIT}:{f}"],
                                              check=True, capture_output=True).stdout)
+    src = (old / "scripts/build_epub.py").read_text(encoding="utf-8")
+    for a, b in OLD_EPUB_FIXES:
+        if src.count(a) != 1:
+            print(f"FAIL EPUBs: fix {a!r} matches the old builder {src.count(a)} times, not once")
+            return False
+        src = src.replace(a, b)
+    (old / "scripts/build_epub.py").write_text(src, encoding="utf-8")
     ok = True
     for sid, heading, opts in EPUBS:
         pdf = TS / "pdfs" / f"{sid}.pdf"
