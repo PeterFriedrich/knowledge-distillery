@@ -97,3 +97,48 @@ def test_index_without_outline_or_profile_fails_loudly(tmp_path):
     _pdf(tmp_path / "b.pdf", ["words"])
     r = _index(tmp_path, tmp_path / "b.pdf")
     assert r.returncode != 0 and "no outline" in r.stderr
+
+
+def _hidden_layer_page():
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "typed words", fontsize=11)
+    page.insert_text((72, 100), "hidden ocr read", fontsize=11, render_mode=3)
+    return doc, page
+
+
+def test_invisible_text_dropped_only_when_the_profile_asks():
+    doc, page = _hidden_layer_page()
+    assert ex.page_text(page) == "typed words\nhidden ocr read\n"
+    assert ex.page_text(page, ex.load_profile("nelson")) == "typed words\nhidden ocr read\n"
+    assert ex.page_text(page, ex.load_profile("ios_scan")) == "typed words\n"
+
+
+def test_invisible_skip_keeps_filled_and_stroked_text():
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "filled", fontsize=11, render_mode=0)
+    page.insert_text((72, 100), "outlined", fontsize=11, render_mode=1)
+    assert ex.page_text(page, ex.load_profile("ios_scan")) == "filled\noutlined\n"
+
+
+def test_dropped_hidden_text_is_counted_and_reported(tmp_path):
+    doc, page = _hidden_layer_page()
+    hidden = {}
+    ex.page_text(page, ex.load_profile("ios_scan"), hidden)
+    assert hidden == {"chars": len("hidden ocr read"), "mixed": 0}
+    doc.save(tmp_path / "s.pdf")
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "src/extract_text.py"),
+                        str(tmp_path / "s.pdf"), "s", "--out", str(tmp_path / "h"),
+                        "--profile", "ios_scan"], check=True, capture_output=True, text=True)
+    assert "hidden text dropped (page, chars): [(1, 15)]" in r.stdout
+
+
+def test_a_line_mixing_drawn_and_hidden_spans_is_flagged():
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "typed ", fontsize=11)
+    page.insert_text((105, 72), "misread", fontsize=11, render_mode=3)
+    hidden = {}
+    assert ex.page_text(page, ex.load_profile("ios_scan"), hidden).strip() == "typed"
+    assert hidden["mixed"] == 1

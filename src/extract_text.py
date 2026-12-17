@@ -2,6 +2,9 @@
 
 Usage: .venv/bin/python -I src/extract_text.py <pdf> <source_id> --out <home> [--profile nelson]
 
+Scans from iOS carry a hidden OCR layer that misreads handwriting:
+--profile ios_scan drops it (and prints the pages that lost text).
+
 <home> is the repo that holds the book's text (knowledge-distillery-data,
 tutoring-sources). --profile names a module in src/book_profiles/ holding the
 book's own glyph maps and fixes; without one, only the generic parts run.
@@ -159,7 +162,19 @@ def line_text(spans, profile=None):
     return text
 
 
-def page_text(page, profile=None):
+# A span drawn with neither fill nor stroke is render mode 3: an OCR layer
+# laid under a scan. Kept by default (Nelson Chemistry 12 has hidden layers,
+# p0747); a profile with SKIP_INVISIBLE_TEXT = True drops it. Text that is
+# filled but transparent or white is not caught. Extraction only: build_epub.py
+# reads spans itself and keeps hidden text.
+DRAWN = pymupdf.mupdf.FZ_STEXT_FILLED | pymupdf.mupdf.FZ_STEXT_STROKED
+
+
+def page_text(page, profile=None, hidden=None):
+    """Page text. With a SKIP_INVISIBLE_TEXT profile and a dict `hidden`, counts
+    hidden["chars"] dropped and hidden["mixed"] lines that mixed drawn and
+    hidden spans (their spacing and row joins went unchecked)."""
+    skip_hidden = getattr(profile, "SKIP_INVISIBLE_TEXT", False)
     lines = []
     for block in page.get_text("dict")["blocks"]:
         # MuPDF starts a new line at a stacked script (the "(aq)" under the
@@ -169,6 +184,13 @@ def page_text(page, profile=None):
         rows = []
         for line in block.get("lines", []):
             spans = [dict(s) for s in line["spans"] if s["text"]]
+            if skip_hidden:
+                drawn = [s for s in spans if s["char_flags"] & DRAWN]
+                if hidden is not None and len(drawn) < len(spans):
+                    hidden["chars"] = hidden.get("chars", 0) + sum(
+                        len(s["text"]) for s in spans if not s["char_flags"] & DRAWN)
+                    hidden["mixed"] = hidden.get("mixed", 0) + bool(drawn)
+                spans = drawn
             if not spans:
                 continue
             y0, y1 = line["bbox"][1], line["bbox"][3]
@@ -199,9 +221,14 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     doc = pymupdf.open(args.pdf)
     unknown = add_pi_tounicode(doc, profile)
-    thin, unmapped = [], []
+    thin, unmapped, hid, mixed = [], [], [], []
     for i, page in enumerate(doc, start=1):
-        text = page_text(page, profile)
+        hidden = {}
+        text = page_text(page, profile, hidden)
+        if hidden.get("chars"):
+            hid.append((i, hidden["chars"]))
+        if hidden.get("mixed"):
+            mixed.append(i)
         (out / f"p{i:04d}.txt").write_text(text, encoding="utf-8")
         if len(text.strip()) < 50:
             thin.append(i)
@@ -211,3 +238,6 @@ if __name__ == "__main__":
     print(f"under 50 chars: {thin}")
     print(f"unknown Pi glyph names: {sorted(unknown)}")
     print(f"pages with unmapped characters: {unmapped}")
+    if getattr(profile, "SKIP_INVISIBLE_TEXT", False):
+        print(f"hidden text dropped (page, chars): {hid}")
+        print(f"lines mixing drawn and hidden text, check by hand: {mixed}")

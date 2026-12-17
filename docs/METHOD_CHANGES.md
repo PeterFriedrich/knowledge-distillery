@@ -10,6 +10,14 @@ the commit and what changed. Rule: `docs/SIBLINGS.md` §3.
 
 Newest first.
 
+- 2026-12-17 `c6dc83c`: `extract_text.py` drops invisible text (render mode
+  3, neither filled nor stroked) when the profile sets `SKIP_INVISIBLE_TEXT`;
+  new profile `ios_scan` sets it, for iOS scans whose hidden OCR layer misreads
+  handwriting. Output unchanged without that profile (Nelson keeps its hidden
+  layers; verify tool identical). With `--profile ios_scan`, tutoring-sources'
+  Chem 30 electrochem notes lose 38 misread lines on pp. 2–6 and nothing else.
+  `2728ad4`: the run prints the pages that lost hidden text (with character
+  counts) and any line mixing drawn and hidden spans, to check by hand.
 - 2026-12-17: **the log moves here from tutoring-sources** (README "Method
   changes"), with the tools (`docs/DECISIONS.md` 2026-12-14). Lines up to
   2026-12-10 are copied from there; their commits are in tutoring-sources.
