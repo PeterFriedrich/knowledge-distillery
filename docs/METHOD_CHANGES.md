@@ -1,0 +1,45 @@
+# Method changes
+
+A dated line for every change to how the textbook tools turn a PDF into text,
+an index or an EPUB: `src/extract_text.py`, `src/build_book_index.py`,
+`src/build_epub.py` and the profiles in `src/book_profiles/`. Each line gives
+the commit and whether rebuilding would change the output. When it would
+change page text (`text/`), `toc.md`/`examples.md`, or the `text/` or
+`manifest.csv` layout, also message each reader session (`chemistry-sim`) with
+the commit and what changed. Rule: `docs/SIBLINGS.md` §3.
+
+Newest first.
+
+- 2026-12-17: **the log moves here from tutoring-sources** (README "Method
+  changes"), with the tools (`docs/DECISIONS.md` 2026-12-14). Lines up to
+  2026-12-10 are copied from there; their commits are in tutoring-sources.
+  `tools/verify_textbook_port.py` checks the port against tutoring-sources at
+  `84fb2b0`.
+- 2026-12-17 `d334136`: `build_epub.py` HTML-escapes the page label in page
+  text and alt attributes. Nelson output unchanged (its footer numbers are
+  digits).
+- 2026-12-17 `a979d5f`: `build_epub.py` seeds the EPUB uid with
+  `--first`/`--last` when given. Changes the identifier of partial builds only.
+  Pages outside the PDF, and a heading with no page range, now exit with a
+  message.
+- 2026-12-17 `4668c95`: `build_epub.py` ported with `--home`, `--first` and
+  profiles; Nelson's body font and margin column move to `nelson_chem12`. Two
+  output changes, EPUB only: a page with no footer number is named from the
+  PDF page label (Nelson p0642: "PDF page 642" → "Page 647"), and U+2010
+  line-break hyphens rejoin when the word appears unbroken in the same build
+  (Kleppmann). Without a profile, body text is the commonest font family and
+  there are no sidebars.
+- 2026-12-16 `87c4522`: `build_index.py` ported as `build_book_index.py`;
+  Nelson Chem 12's style table moves to `nelson_chem12`. Its `toc.md` and
+  `examples.md` change only in the generator name in the header comment.
+  New: a book without a style profile gets `toc.md` from the PDF outline, with
+  printed pages from PDF page labels or a profile's `PRINTED_PAGE`
+  (`nelson_chem11`).
+- 2026-12-14 `15db9b0`: `extract_text.py` ported with `--out` and profiles;
+  Nelson's ArrowFont map and `⇌` spacing move to profile `nelson`. Page text
+  unchanged: Nelson (820 pages) and Kleppmann (613) byte-identical.
+- 2026-12-10 `8d02e88` (tutoring-sources): Nelson's ArrowFont glyph maps to `⇌` (`ARROW_GLYPHS`), with a space after it. Changes page text.
+- 2026-12-10 `fd9559e` (tutoring-sources): `build_index.py` writes `index/<source_id>/` (`toc.md`, `examples.md`) from Nelson's type styles (`STYLE`). Page text unchanged.
+- 2026-12-10 `57234ec` (tutoring-sources): extraction moves to PyMuPDF; superscripts and subscripts become `^{...}` and `_{...}`. Changes page text.
+- 2026-12-10 `e4fc977` (tutoring-sources): Mathematical Pi glyph codes map to characters. Changes page text.
+- 2026-12-10 `282f717` (tutoring-sources): first extraction script and the Nelson text layer (820 pages).
