@@ -8,6 +8,11 @@ of Matter 13").
 """
 import re
 
-from book_profiles.nelson import FONT_GLYPHS, LINE_FIXES  # noqa: F401
+from book_profiles.nelson import FONT_GLYPHS as NELSON_GLYPHS, LINE_FIXES  # noqa: F401
+from extract_text import DROP
+
+# EuropeanPi-Two (one copy, codes from its /Differences) draws only the tall
+# brace beside the lists on p0518, which carries no text.
+FONT_GLYPHS = {**NELSON_GLYPHS, "/EuropeanPi-Two": {0x01: " ", 0x02: DROP}}
 
 PRINTED_PAGE = re.compile(r"^(\d{1,3}) \D|\D (\d{1,3})$")

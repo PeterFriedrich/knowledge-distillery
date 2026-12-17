@@ -16,8 +16,6 @@ symptom and re-measure the stated cause before acting on it.
 
 - [ ] **Later, maybe: bring the extract, OCR and search machinery into knowledge-distillery, then wrap it as an MCP server (owner, 2026-12-13).** Text extraction has since moved here (`src/extract_text.py`, DECISIONS 2026-12-14, handed over 2026-12-17); `docs/SIBLINGS.md` §3 still gives OCR (`src/ocr_pdf.py`) and FTS5 search (`src/build_index.py`, `src/search.py`) to civic-docs-index. Moving them here would let one MCP server serve every Claude session the books and documents. Not started. Doing it first means revising the ownership rules in `docs/SIBLINGS.md` with the tutoring-sources and civic-docs-index sessions, and a plan to the owner (new module). Done when either a revised `docs/SIBLINGS.md` plus a `docs/DECISIONS.md` row moves the tools here, or the owner drops the idea.
 
-- [ ] **Nelson Chem 11: three unmapped Mathematical Pi glyphs and the bare appendix pages (from chemistry-sim's report, 2026-12-16).** Glyphs H20902, H6188 and H9267 have no mapping; chemistry-sim's guesses are unverified, so read their outlines first (crop p669 and p518) and map them in profile `nelson_chem11` or the shared `nelson` maps. Pages p0698–p0699 come out one word per line. Mapping a glyph changes Chem 11 page text: add a `docs/METHOD_CHANGES.md` line and tell chemistry-sim with the commit.
-
 - [ ] **`src/build_book_index.py`: show an unknown printed page as `[?–149]` (chemistry-sim's suggestion, 2026-12-16).** Today it renders as `[––149]` / `[–––]`. Change `label` in `outline_toc`. This changes Chem 11's toc.md, so add a method-change line and tell chemistry-sim. Optional.
 
 - [ ] **The owner's remaining books and their search (left from the converter item, closed 2026-12-17).** Kleppmann is in `knowledge-distillery-data` with text and toc.md. Still to do: learn the formats of the remaining books (text layer or scan; OCR is civic-docs-index's), and FTS5 search over `text/` from civic-docs-index (`docs/SIBLINGS.md` §3), asking its owner first. Converted text is copyrighted, so it never goes in this public repo.
@@ -35,6 +33,8 @@ symptom and re-measure the stated cause before acting on it.
 ## Done
 
 Closed items moved out of `## Open work` live in **`docs/TODO_archive.md`** — one line each below, reasoning there.
+
+- [x] **Nelson Chem 11: three unmapped Mathematical Pi glyphs and the bare appendix pages (from chemistry-sim's report, 2026-12-16).** — CLOSED 2026-12-17 · `docs/TODO_archive.md`
 
 - [x] **`src/extract_text.py`: skip invisible text (render mode 3) as a profile option (from tutoring-sources' TODO, moved with the tools 2026-12-17).** — CLOSED 2026-12-17 · `docs/TODO_archive.md`
 

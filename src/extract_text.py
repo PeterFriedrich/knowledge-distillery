@@ -33,10 +33,17 @@ import sys
 
 import pymupdf  # noqa: requirements (requirements-nodeps.txt)
 
+DROP = ""  # stands in for a glyph that carries no text; removed on output
+# MuPDF's dict output drops a span holding only a combining mark, so the
+# vector arrow is mapped to U+FFFC and becomes U+20D7 (combining arrow) in
+# unplace().
+VEC = "\ufffc"
+
 # Adobe Mathematical Pi glyph names. These fonts have no ToUnicode map, so a
 # text extractor can't tell what they draw. Meanings were read from each
 # glyph's outline in the embedded font, and checked against context in Nelson
-# Chemistry 12 (2026-12-10). The same name means the same glyph across
+# Chemistry 12 (2026-12-10); H6188, H9267 and H20902 from Nelson Chemistry 11's
+# page images (2026-12-17). The same name means the same glyph across
 # Pi-One..Pi-Six, but each font copy in a PDF numbers its glyphs differently,
 # so the map is built per copy from its own /Differences.
 PI_GLYPHS = {
@@ -56,18 +63,26 @@ PI_GLYPHS = {
     "H5007": "—",  # long rule: a bond dash, or a fraction bar
     "H6023": "→",
     "H9004": "Δ", "H9016": "Π",
+    "H6188": VEC,  # vector arrow over the letter before it (Chem 11 p669)
     "H9251": "α", "H9252": "β", "H9253": "γ", "H9254": "δ",
-    "H9261": "λ", "H9262": "μ", "H9266": "π", "H9268": "σ",
+    "H9261": "λ", "H9262": "μ", "H9266": "π", "H9267": "ρ", "H9268": "σ",
     "H20841": "|", "H20879": "|", "H20919": "|",  # cell notation
     "H20857": "√", "H20906": "√",
     "H20898": "(", "H20899": ")",
+    "H20902": None,  # tall brace beside a list (Chem 11 p605)
     "H20913": "Σ",
     "H20907": None,  # unit-cancellation stroke
     "H33526": None, "H33702": None,  # √ overbar
     "space": " ",
 }
-DROP = ""  # stands in for a glyph that carries no text; removed on output
-UNMAPPED = re.compile(r"[\x00-\x08\x0b-\x1f�]")
+
+
+def unplace(t):
+    """Span text with the placeholders resolved: DROP removed, VEC made U+20D7."""
+    return t.replace(DROP, "").replace(VEC, "\u20d7")
+
+
+UNMAPPED = re.compile(r"[\x00-\x08\x0b-\x1f�\ufffc]")
 
 
 def set_tounicode(doc, x, pairs):
@@ -143,11 +158,13 @@ def line_text(spans, profile=None):
     size = base["size"] if base["size"] <= 16 else 0
     parts = []  # [mark, text]; mark "" normal, "^" super, "_" sub
     for s in spans:
-        t = s["text"].replace(DROP, "")
+        t = unplace(s["text"])
         small = s["size"] < size * 0.85
         dy = s["origin"][1] - base["origin"][1]  # PDF y grows downward here
         mark = ""
-        if small and t.strip():
+        # The vector arrow sits over its letter and may be small and raised;
+        # it combines with the letter, so it never becomes a script mark.
+        if small and t.strip() and t.strip() != "\u20d7":
             if s["flags"] & pymupdf.TEXT_FONT_SUPERSCRIPT or dy < -0.5:
                 mark = "^"
             elif dy > 0.5:

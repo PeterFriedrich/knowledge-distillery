@@ -95,7 +95,7 @@ class Book:
 
 
 def span_html(s, mark):
-    t = html.escape(s["text"].replace(ex.DROP, ""))
+    t = html.escape(ex.unplace(s["text"]))
     if s["flags"] & 16:
         t = f"<b>{t}</b>" if t.strip() else t
     if s["flags"] & 2:
@@ -296,7 +296,7 @@ def page_items(book, n, images):
         for r in rows:
             r["body"] = any(book.is_body(s) for s in r["spans"])
             r["cap"] = cap
-            r["plain"] = "".join(s["text"] for s in r["spans"]).replace(ex.DROP, "")
+            r["plain"] = ex.unplace("".join(s["text"] for s in r["spans"]))
         if rows:
             blocks.append({"bbox": pymupdf.Rect(b["bbox"]), "rows": rows})
             lines += rows

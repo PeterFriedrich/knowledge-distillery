@@ -141,3 +141,8 @@ def test_page_labels_with_markup_characters_are_escaped(tmp_path):
     for name in ("OEBPS/p0003.xhtml", "OEBPS/o0003.xhtml"):
         root = ET.fromstring(z.read(name).replace(b"<!DOCTYPE html>", b""))  # raises on broken markup
         assert 'x"/><b>&3' in "".join(root.itertext()) + "".join(e.get("alt", "") for e in root.iter())
+
+
+def test_vector_arrow_placeholder_resolves_in_epub_html():
+    s = {"text": "v" + be.ex.VEC, "flags": 0}
+    assert be.span_html(s, "") == "v⃗"
