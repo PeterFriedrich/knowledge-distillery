@@ -11,7 +11,8 @@ are compared for each file the tool writes (hand-written topics.md is not);
 the only allowed difference is the generator's name in Nelson's header line.
 EPUBs are built twice, by tutoring-sources' build_epub.py as it was at 84fb2b0
 (read with git show, so it outlives the handover) and by src/build_epub.py; every
-file in the two zips must match, apart from the dcterms:modified time stamp and
+file in the two zips must match, apart from the dcterms:modified time stamp,
+the identifier of a build narrowed by --first/--last (now distinct per range), and
 one deliberate change: a page with no printed number in its footer, which the
 old code called "PDF page N", is now named from the PDF's page label.
 Exit 0 when every book matches.
@@ -60,7 +61,7 @@ def epub_differing(a, b, labels):
     za, zb = zipfile.ZipFile(a), zipfile.ZipFile(b)
     if za.namelist() != zb.namelist():
         return [f"member lists differ: {len(za.namelist())} vs {len(zb.namelist())}"]
-    stamp = re.compile(rb'<meta property="dcterms:modified">[^<]*</meta>')
+    stamp = re.compile(rb'<meta property="dcterms:modified">[^<]*</meta>|urn:uuid:[0-9a-f-]+')
     out = []
     for name in za.namelist():
         old = stamp.sub(b"", za.read(name))
@@ -76,6 +77,9 @@ def epub_differing(a, b, labels):
 def check_epubs(tmp):
     """Build each EPUB with the old and the new code; True when all match."""
     old = pathlib.Path(tmp) / "old-epub"
+    if not (TS / ".git").exists():
+        print(f"FAIL EPUBs: no clone of tutoring-sources at {TS}")
+        return False
     for f in ("scripts/build_epub.py", "scripts/extract_text.py"):
         (old / f).parent.mkdir(parents=True, exist_ok=True)
         (old / f).write_bytes(subprocess.run(["git", "-C", str(TS), "show", f"{TS_COMMIT}:{f}"],
@@ -95,11 +99,19 @@ def check_epubs(tmp):
         if not (old / "pdfs" / pdf.name).exists():
             os.symlink(pdf, old / "pdfs" / pdf.name)
         a, b = pathlib.Path(tmp) / "old.epub", pathlib.Path(tmp) / "new.epub"
-        subprocess.run([sys.executable, "-I", str(old / "scripts/build_epub.py"), sid, heading, str(a)] + opts,
-                       check=True, capture_output=True)
-        subprocess.run([sys.executable, "-I", str(ROOT / "src/build_epub.py"), str(pdf), sid, heading, str(b),
-                        "--home", str(old), "--profile", "nelson_chem12"] + opts,
-                       check=True, capture_output=True)
+        runs = [[str(old / "scripts/build_epub.py"), sid, heading, str(a)],
+                [str(ROOT / "src/build_epub.py"), str(pdf), sid, heading, str(b),
+                 "--home", str(old), "--profile", "nelson_chem12"]]
+        failed_run = None
+        for cmd in runs:
+            r = subprocess.run([sys.executable, "-I"] + cmd + opts, capture_output=True, text=True)
+            if r.returncode:
+                failed_run = f"{cmd[0]} exited {r.returncode}: {r.stderr.strip()[-500:]}"
+                break
+        if failed_run:
+            ok = False
+            print(f"FAIL {sid} EPUB {heading!r}: {failed_run}")
+            continue
         doc = pymupdf.open(pdf)
         diffs = epub_differing(a, b, {i + 1: doc[i].get_label() for i in range(len(doc))})
         n = len(zipfile.ZipFile(a).namelist())

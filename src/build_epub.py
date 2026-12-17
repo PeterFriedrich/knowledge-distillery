@@ -494,18 +494,26 @@ def main():
 
     toc_lines = (args.home / "index" / args.source_id / "toc.md").read_text(encoding="utf-8").splitlines()
     start, block = toc_block(toc_lines, args.heading)
-    first, last = map(int, re.search(r"p(\d{4})–p(\d{4})", toc_lines[start]).groups())
-    if args.first:
+    span = re.search(r"p(\d{4})–p(\d{4})", toc_lines[start])
+    if not span:
+        sys.exit(f"toc.md line {start + 1} has no pNNNN–pNNNN page range: {toc_lines[start]!r}")
+    first, last = map(int, span.groups())
+    if args.first is not None:
         first = max(first, args.first)
-    if args.last:
+    if args.last is not None:
         last = min(last, args.last)
     if first > last:
         sys.exit(f"--first/--last leave no pages: p{first:04d}–p{last:04d}")
     PAGES = list(range(first, last + 1)) + nums(args.extra)
 
     doc = pymupdf.open(args.pdf)
+    outside = sorted({n for n in PAGES + nums(args.whole) if not 1 <= n <= len(doc)})
+    if outside:  # a toc.md from another book, or a mistyped page
+        sys.exit(f"pages {outside} are outside {args.pdf} ({len(doc)} pages): is toc.md this PDF's?")
     unknown = ex.add_pi_tounicode(doc, profile)
     book = Book(doc, PAGES, profile, nums(args.whole))
+    if profile is None:
+        print(f"no --profile: body text taken as {book.font} >= {book.min_size} pt; no sidebars", file=sys.stderr)
 
     nav = toc_nav(block, first, last)
     # Extra pages: the toc entry that starts there, else the heading that holds it.
@@ -535,7 +543,9 @@ def main():
     nav_doc = xhtml("Contents", f'<nav epub:type="toc" id="toc"><h1>Contents</h1>\n{nav_html(nav)}\n</nav>')
     heading = re.sub(r"\s+—.*", "", re.sub(r"^\s*(#+|-)\s*", "", toc_lines[start]))
     title = args.title or f"{args.source_id}: {heading} (study copy)"
-    uid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{args.source_id}/{heading}/{args.extra}"))
+    # Two partial builds of one chapter need different identifiers, or a reader takes them for one book.
+    narrowed = "" if args.first is None and args.last is None else f"/{first}-{last}"
+    uid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{args.source_id}/{heading}/{args.extra}{narrowed}"))
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     manifest = ['<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
                 '<item id="css" href="style.css" media-type="text/css"/>']

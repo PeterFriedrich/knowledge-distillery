@@ -88,6 +88,7 @@ def test_cli_builds_the_chapter_from_first_with_page_labels(tmp_path):
     assert sorted(n for n in z.namelist() if n.startswith("OEBPS/p0")) == ["OEBPS/p0003.xhtml", "OEBPS/p0004.xhtml"]
     page = z.read("OEBPS/p0003.xhtml").decode()
     assert "<title>Page 3</title>" in page and "Words on page 3." in page
+    assert "no --profile: body text taken as" in r.stderr
 
 
 def test_cli_refuses_an_empty_page_range(tmp_path):
@@ -95,3 +96,35 @@ def test_cli_refuses_an_empty_page_range(tmp_path):
     r = _build(tmp_path, "--first", "4", "--last", "3")
     assert r.returncode != 0 and "no pages" in r.stderr
     assert not (tmp_path / "b.epub").exists()
+
+
+def _uid(tmp_path, *opts):
+    assert _build(tmp_path, *opts).returncode == 0
+    opf = zipfile.ZipFile(tmp_path / "b.epub").read("OEBPS/content.opf").decode()
+    return opf.split("urn:uuid:")[1].split("<")[0]
+
+
+def test_partial_builds_of_one_chapter_get_distinct_identifiers(tmp_path):
+    _book(tmp_path)
+    assert _uid(tmp_path, "--last", "3") == _uid(tmp_path, "--last", "3")
+    assert _uid(tmp_path, "--last", "3") != _uid(tmp_path, "--first", "4")
+
+
+def test_last_zero_is_not_ignored(tmp_path):
+    _book(tmp_path)
+    r = _build(tmp_path, "--last", "0")
+    assert r.returncode != 0 and "no pages" in r.stderr
+
+
+def test_pages_outside_the_pdf_fail_with_a_message(tmp_path):
+    _book(tmp_path)
+    r = _build(tmp_path, "--extra", "9")
+    assert r.returncode != 0 and "outside" in r.stderr and "Traceback" not in r.stderr
+
+
+def test_heading_line_without_a_page_range_fails_with_a_message(tmp_path):
+    _book(tmp_path)
+    toc = tmp_path / "home/index/book/toc.md"
+    toc.write_text(toc.read_text().replace("- Chapter 1. Start — p0002–p0004 [2–4]", "- Chapter 1. Start"))
+    r = _build(tmp_path)
+    assert r.returncode != 0 and "no pNNNN–pNNNN" in r.stderr and "Traceback" not in r.stderr

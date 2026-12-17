@@ -26,6 +26,8 @@ symptom and re-measure the stated cause before acting on it.
 
 - [ ] **Owner runs:** `copy the existing reportcast code (v0.2) into ~/knowledge-distillery/reportcast/ on the box, or push it to a branch named reportcast-v0.2 on PeterFriedrich/knowledge-distillery` — it isn't on the box or GitHub yet, and the project's first module can't be built without it · confirm: `ls ~/knowledge-distillery/reportcast/ || gh api repos/PeterFriedrich/knowledge-distillery/branches/reportcast-v0.2 --jq .name` · blocks all build work, no deadline · since 2026-11-26
 
+- [ ] **`src/build_epub.py`: two silent drops, pre-existing in the ported code (found by /code-review on the step 3 PR, 2026-12-17).** (1) `page_items` treats a fill with opacity 0 as opaque (`(d.get("fill_opacity") or 1) > 0.9`), so text drawn before an invisible shape is dropped as hidden. (2) A row whose text equals the previous kept row is dropped (`plain == last`, and `last` spans blocks), so genuine repeats in a list or table vanish. Both break "no silent data drops"; fixing either changes Nelson EPUB output, so re-run `tools/verify_textbook_port.py` and record the change.
+
 ## Done
 
 Closed items moved out of `## Open work` live in **`docs/TODO_archive.md`** — one line each below, reasoning there.
