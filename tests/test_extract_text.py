@@ -142,3 +142,38 @@ def test_a_line_mixing_drawn_and_hidden_spans_is_flagged():
     hidden = {}
     assert ex.page_text(page, ex.load_profile("ios_scan"), hidden).strip() == "typed"
     assert hidden["mixed"] == 1
+
+
+
+def _pi_page(base, glyph):
+    """A page drawing "a" then one glyph of a font renamed to a Pi font, with
+    the glyph's name in /Differences: the way Nelson's PDFs draw them."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "a", fontsize=11)
+    page.insert_text((78, 72), "b", fontsize=11, fontname="tiro")
+    doc = pymupdf.open("pdf", doc.tobytes())
+    x = [f[0] for f in doc[0].get_fonts() if "Times" in f[3]][0]
+    doc.xref_set_key(x, "BaseFont", f"/{base}")
+    doc.xref_set_key(x, "Encoding", f"<< /Differences [98 /{glyph}] >>")
+    unknown = ex.add_pi_tounicode(doc)
+    return unknown, ex.page_text(doc[0])
+
+
+def test_nelson_chem11_pi_glyphs_come_through_extraction():
+    # Read from Nelson Chemistry 11's page images: p669 (rho, the vector
+    # arrow over a letter), p605 (a brace drawn beside a list, no text).
+    assert _pi_page("MathematicalPi-One", "H9267") == (set(), "a\u03c1\n")
+    assert _pi_page("MathematicalPi-Three", "H20902") == (set(), "a\n")
+    # MuPDF drops a span holding only a combining mark, so the arrow travels
+    # as a placeholder and becomes U+20D7 in line_text.
+    assert _pi_page("MathematicalPi-Five", "H6188") == (set(), "a\u20d7\n")
+
+
+def test_nelson_chem11_drops_the_european_pi_brace():
+    doc = pymupdf.open()
+    x = doc.get_new_xref()
+    doc.update_object(x, "<< /Type /Font /Subtype /Type1 /BaseFont /EuropeanPi-Two >>")
+    ex.add_pi_tounicode(doc, ex.load_profile("nelson_chem11"))
+    cmap = doc.xref_stream(int(doc.xref_get_key(x, "ToUnicode")[1].split()[0])).decode()
+    assert "<01> <0020>" in cmap and f"<02> <{ord(ex.DROP):04X}>" in cmap
