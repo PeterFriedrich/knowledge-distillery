@@ -120,3 +120,25 @@ def test_invisible_skip_keeps_filled_and_stroked_text():
     page.insert_text((72, 72), "filled", fontsize=11, render_mode=0)
     page.insert_text((72, 100), "outlined", fontsize=11, render_mode=1)
     assert ex.page_text(page, ex.load_profile("ios_scan")) == "filled\noutlined\n"
+
+
+def test_dropped_hidden_text_is_counted_and_reported(tmp_path):
+    doc, page = _hidden_layer_page()
+    hidden = {}
+    ex.page_text(page, ex.load_profile("ios_scan"), hidden)
+    assert hidden == {"chars": len("hidden ocr read"), "mixed": 0}
+    doc.save(tmp_path / "s.pdf")
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "src/extract_text.py"),
+                        str(tmp_path / "s.pdf"), "s", "--out", str(tmp_path / "h"),
+                        "--profile", "ios_scan"], check=True, capture_output=True, text=True)
+    assert "hidden text dropped (page, chars): [(1, 15)]" in r.stdout
+
+
+def test_a_line_mixing_drawn_and_hidden_spans_is_flagged():
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "typed ", fontsize=11)
+    page.insert_text((105, 72), "misread", fontsize=11, render_mode=3)
+    hidden = {}
+    assert ex.page_text(page, ex.load_profile("ios_scan"), hidden).strip() == "typed"
+    assert hidden["mixed"] == 1
