@@ -10,6 +10,14 @@ the commit and what changed. Rule: `docs/SIBLINGS.md` §3.
 
 Newest first.
 
+- 2026-12-17 `5892baa`: `extract_text.py` maps Mathematical Pi H9267 = ρ and
+  H6188 = vector arrow (written as U+20D7 after its letter), and drops H20902,
+  a brace; profile `nelson_chem11` drops EuropeanPi-Two `L54146`, also a
+  brace. Chem 11 text changes on p0518, p0605 and p0669 only (four `\x02`
+  become ρ or arrows; three brace-only lines become empty), and has no
+  unmapped characters left. Chem 12 and Kleppmann unchanged (verify tool).
+  `b346e6e`: `build_epub.py` resolves the arrow too, a small raised arrow is never
+  a script mark, and a leaked U+FFFC counts as unmapped.
 - 2026-12-17 `c6dc83c`: `extract_text.py` drops invisible text (render mode
   3, neither filled nor stroked) when the profile sets `SKIP_INVISIBLE_TEXT`;
   new profile `ios_scan` sets it, for iOS scans whose hidden OCR layer misreads
