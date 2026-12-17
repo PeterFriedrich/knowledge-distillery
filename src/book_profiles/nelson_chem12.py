@@ -3,7 +3,8 @@
 Extraction uses the shared Nelson maps. build_index serves
 src/build_book_index.py: this book's outline is production file names
 (C12SB002), so its index is read from type style (font and size) instead.
-Ported from tutoring-sources scripts/build_index.py at 84fb2b0.
+BODY_FONT and MARGIN_COLUMN serve src/build_epub.py.
+Ported from tutoring-sources scripts/build_index.py and build_epub.py at 84fb2b0.
 """
 import collections
 import pathlib
@@ -37,6 +38,10 @@ NOT_HEADS = {
     "Skills", "Exploring", "Extension", "Extensions", "Analysis", "Evaluation",
     "Synthesis", "Your Task",
 }
+# For src/build_epub.py, checked on Unit 5 (2026-12-11): body text is Minion
+# at 10 pt or more; sidebar blocks lie wholly outside x 180-425 pt.
+BODY_FONT = ("Minion", 10)
+MARGIN_COLUMN = (180, 425)
 LAB = re.compile(r"^(INVESTIGATION|ACTIVITY|LAB EXERCISE) ?(\d+\.\d+\.\d+)$", re.I)
 QNUM = re.compile(r"^(\d+)\.\s*(.*)")
 
