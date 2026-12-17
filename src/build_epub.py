@@ -256,7 +256,9 @@ def page_items(book, n, images):
     page = book.doc[n - 1]
     H = page.rect.height
     drawings = page.get_drawings()
-    fills = [d for d in drawings if d.get("fill") is not None and (d.get("fill_opacity") or 1) > 0.9]
+    # A fill with opacity 0 hides nothing; `or 1` would have read it as opaque.
+    fills = [d for d in drawings if d.get("fill") is not None
+             and (1 if d.get("fill_opacity") is None else d["fill_opacity"]) > 0.9]
     hidden = []
     for s in page.get_texttrace():
         r = pymupdf.Rect(s["bbox"])
@@ -328,7 +330,6 @@ def page_items(book, n, images):
         images[name] = pix.tobytes(output="jpeg", jpg_quality=80)
         items.append((r.y0, f'<figure><img src="{name}" alt="Figure from page {n}"/></figure>', r.x0))
 
-    last = None
     for b in blocks:
         rows = [r for r in b["rows"] if not any(center_in(r["bbox"], g) for g in regions)]
         if not rows:
@@ -344,9 +345,8 @@ def page_items(book, n, images):
 
         for r in rows:
             h, plain = row_html(r["spans"], book.fixes)
-            if not plain.strip() or plain == last:
+            if not plain.strip():
                 continue
-            last = plain
             size = max(s["size"] for s in r["spans"])
             bold = all(s["flags"] & 16 for s in r["spans"] if s["text"].strip())
             if size >= 18:

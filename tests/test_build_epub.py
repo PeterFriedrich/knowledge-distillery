@@ -146,3 +146,31 @@ def test_page_labels_with_markup_characters_are_escaped(tmp_path):
 def test_vector_arrow_placeholder_resolves_in_epub_html():
     s = {"text": "v" + be.ex.VEC, "flags": 0}
     assert be.span_html(s, "") == "v⃗"
+
+
+def _page_html(draw):
+    doc = pymupdf.open()
+    draw(doc.new_page())
+    doc = pymupdf.open("pdf", doc.tobytes())
+    return be.page_items(be.Book(doc, [1], None, []), 1, {})[1]
+
+
+def test_text_under_an_opacity_0_fill_is_kept_and_under_an_opaque_fill_dropped():
+    def draw(p):
+        p.insert_text((72, 100), "Under a clear box.", fontsize=11)
+        p.draw_rect(pymupdf.Rect(60, 85, 300, 110), color=None, fill=(1, 1, 1), fill_opacity=0)
+        p.insert_text((72, 200), "Under a white box.", fontsize=11)
+        p.draw_rect(pymupdf.Rect(60, 185, 300, 210), color=None, fill=(1, 1, 1))
+    h = _page_html(draw)
+    assert "Under a clear box." in h and "Under a white box." not in h
+
+
+def test_a_row_repeating_the_previous_row_is_kept():
+    # Nelson's structure diagrams repeat atom labels row after row; each is real text.
+    def draw(p):
+        for y in (300, 330, 360):
+            p.insert_text((72, y), "CH3", fontsize=11)
+        p.insert_text((300, 500), "GO www.science.nelson.com", fontsize=11)
+        p.insert_text((300, 600), "GO www.science.nelson.com", fontsize=11)
+    h = _page_html(draw)
+    assert h.count("CH3") == 3 and h.count("GO www.science.nelson.com") == 2, h

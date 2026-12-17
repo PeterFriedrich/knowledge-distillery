@@ -10,6 +10,13 @@ the commit and what changed. Rule: `docs/SIBLINGS.md` §3.
 
 Newest first.
 
+- 2026-12-17 `5241e0b`: `build_epub.py` no longer drops a row equal to the
+  previous kept row (it hit 262 rows in Chem 12 and 217 in Chem 11, all real
+  text elsewhere on the page: diagram labels such as "H" or "(aq)", repeated
+  "GO www.science.nelson.com" cues), and an opacity-0 fill no longer hides the
+  text under it (no case in the three books). EPUB output changes: Nelson Unit 5
+  on p0677, p0693 and p0729; Chapter 7 unchanged. Page text and index unchanged.
+
 - 2026-12-17 `5892baa`: `extract_text.py` maps Mathematical Pi H9267 = ρ and
   H6188 = vector arrow (written as U+20D7 after its letter), and drops H20902,
   a brace; profile `nelson_chem11` drops EuropeanPi-Two `L54146`, also a
