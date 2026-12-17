@@ -43,13 +43,13 @@ So any session can read any home with the same habits:
 
 | Tool | Owner | Where |
 |---|---|---|
-| PDF text layer to page text for books with math and chemistry (sub/superscripts, math glyphs); book index (`toc.md`); reading EPUB | `tutoring-sources` until the port lands, then `knowledge-distillery` (owner, 2026-12-14) | `scripts/extract_text.py`, `build_index.py`, `build_epub.py`; moving to `src/` here |
+| PDF text layer to page text for books with math and chemistry (sub/superscripts, math glyphs); book index (`toc.md`); reading EPUB | `knowledge-distillery` (owner, 2026-12-14; moved from `tutoring-sources` 2026-12-17) | `src/extract_text.py`, `src/build_book_index.py`, `src/build_epub.py`, per-book profiles in `src/book_profiles/` |
 | PDF ingest for civic documents (check, keep, extract, record; plain text layer) | `civic-docs-index` | `src/ingest_pdf.py` |
 | OCR fallback for image-only pages | `civic-docs-index` | `src/ocr_pdf.py` |
 | FTS5 index and search CLI | `civic-docs-index` | `src/build_index.py`, `src/search.py`, `bin/search` |
 
 Each existing pipeline keeps its own extractor; a new home or project picks the
-one that fits its documents (books with formulas: tutoring-sources; plain
+one that fits its documents (books with formulas: knowledge-distillery; plain
 prose: civic-docs-index). Before building a new extractor, OCR step or search,
 message the tool's owner:
 a fix or an option there beats a second copy here. A tool that a third project
@@ -64,7 +64,8 @@ output text. When it would, the owner also messages each reader session
 tool and commit that produced its text (`extractor`, `extractor_commit`), so a
 home can list which sources a method change makes stale.
 
-Where the logs are: `tutoring-sources` README "Method changes" (adopted
+Where the logs are: the textbook tools' log is `docs/METHOD_CHANGES.md` here
+(moved 2026-12-17 from the `tutoring-sources` README "Method changes", adopted
 2026-12-11, `6ac5d67`, backfilled from 2026-12-10). civic-docs-index `docs/METHOD_CHANGES.md` (adopted
 2026-12-11, PR #61, baseline `f6b6da5`). Its manifest gained `extractor` and
 `extractor_commit` on 2026-12-11 (PR #62): `extractor_commit` may end
