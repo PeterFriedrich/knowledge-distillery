@@ -33,6 +33,12 @@ import sys
 
 import pymupdf  # noqa: requirements (requirements-nodeps.txt)
 
+DROP = ""  # stands in for a glyph that carries no text; removed on output
+# MuPDF's dict output drops a span holding only a combining mark, so the
+# vector arrow is mapped to U+FFFC and becomes U+20D7 (combining arrow) in
+# unplace().
+VEC = "\ufffc"
+
 # Adobe Mathematical Pi glyph names. These fonts have no ToUnicode map, so a
 # text extractor can't tell what they draw. Meanings were read from each
 # glyph's outline in the embedded font, and checked against context in Nelson
@@ -57,7 +63,7 @@ PI_GLYPHS = {
     "H5007": "—",  # long rule: a bond dash, or a fraction bar
     "H6023": "→",
     "H9004": "Δ", "H9016": "Π",
-    "H6188": "\ufffc",  # VEC: vector arrow over the letter before it (Chem 11 p669)
+    "H6188": VEC,  # vector arrow over the letter before it (Chem 11 p669)
     "H9251": "α", "H9252": "β", "H9253": "γ", "H9254": "δ",
     "H9261": "λ", "H9262": "μ", "H9266": "π", "H9267": "ρ", "H9268": "σ",
     "H20841": "|", "H20879": "|", "H20919": "|",  # cell notation
@@ -69,11 +75,14 @@ PI_GLYPHS = {
     "H33526": None, "H33702": None,  # √ overbar
     "space": " ",
 }
-DROP = ""  # stands in for a glyph that carries no text; removed on output
-# MuPDF's dict output drops a span holding only a combining mark, so the
-# vector arrow is mapped to U+FFFC and becomes U+20D7 (combining arrow) here.
-VEC = "\ufffc"
-UNMAPPED = re.compile(r"[\x00-\x08\x0b-\x1f�]")
+
+
+def unplace(t):
+    """Span text with the placeholders resolved: DROP removed, VEC made U+20D7."""
+    return t.replace(DROP, "").replace(VEC, "\u20d7")
+
+
+UNMAPPED = re.compile(r"[\x00-\x08\x0b-\x1f�\ufffc]")
 
 
 def set_tounicode(doc, x, pairs):
@@ -149,11 +158,13 @@ def line_text(spans, profile=None):
     size = base["size"] if base["size"] <= 16 else 0
     parts = []  # [mark, text]; mark "" normal, "^" super, "_" sub
     for s in spans:
-        t = s["text"].replace(DROP, "").replace(VEC, "\u20d7")
+        t = unplace(s["text"])
         small = s["size"] < size * 0.85
         dy = s["origin"][1] - base["origin"][1]  # PDF y grows downward here
         mark = ""
-        if small and t.strip():
+        # The vector arrow sits over its letter and may be small and raised;
+        # it combines with the letter, so it never becomes a script mark.
+        if small and t.strip() and t.strip() != "\u20d7":
             if s["flags"] & pymupdf.TEXT_FONT_SUPERSCRIPT or dy < -0.5:
                 mark = "^"
             elif dy > 0.5:

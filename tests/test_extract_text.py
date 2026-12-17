@@ -144,7 +144,6 @@ def test_a_line_mixing_drawn_and_hidden_spans_is_flagged():
     assert hidden["mixed"] == 1
 
 
-
 def _pi_page(base, glyph):
     """A page drawing "a" then one glyph of a font renamed to a Pi font, with
     the glyph's name in /Differences: the way Nelson's PDFs draw them."""
@@ -177,3 +176,8 @@ def test_nelson_chem11_drops_the_european_pi_brace():
     ex.add_pi_tounicode(doc, ex.load_profile("nelson_chem11"))
     cmap = doc.xref_stream(int(doc.xref_get_key(x, "ToUnicode")[1].split()[0])).decode()
     assert "<01> <0020>" in cmap and f"<02> <{ord(ex.DROP):04X}>" in cmap
+
+
+def test_a_small_raised_vector_arrow_is_not_a_superscript():
+    assert ex.line_text([span("v", size=9), span(ex.VEC, size=6, y=96)]) == "v\u20d7"
+    assert ex.UNMAPPED.search("leaked " + ex.VEC)
