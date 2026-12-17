@@ -128,3 +128,16 @@ def test_heading_line_without_a_page_range_fails_with_a_message(tmp_path):
     toc.write_text(toc.read_text().replace("- Chapter 1. Start — p0002–p0004 [2–4]", "- Chapter 1. Start"))
     r = _build(tmp_path)
     assert r.returncode != 0 and "no pNNNN–pNNNN" in r.stderr and "Traceback" not in r.stderr
+
+
+def test_page_labels_with_markup_characters_are_escaped(tmp_path):
+    import xml.etree.ElementTree as ET
+    _book(tmp_path)
+    doc = pymupdf.open(tmp_path / "b.pdf")
+    doc.set_page_labels([{"startpage": 0, "prefix": 'x"/><b>&', "style": "D", "firstpagenum": 1}])
+    doc.saveIncr()
+    assert _build(tmp_path, "--first", "3", "--last", "3").returncode == 0
+    z = zipfile.ZipFile(tmp_path / "b.epub")
+    for name in ("OEBPS/p0003.xhtml", "OEBPS/o0003.xhtml"):
+        root = ET.fromstring(z.read(name).replace(b"<!DOCTYPE html>", b""))  # raises on broken markup
+        assert 'x"/><b>&3' in "".join(root.itertext()) + "".join(e.get("alt", "") for e in root.iter())

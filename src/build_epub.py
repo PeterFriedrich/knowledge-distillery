@@ -536,9 +536,10 @@ def main():
     for n in PAGES:
         printed, body = page_items(book, n, images)
         label = f"Page {printed}" if printed else f"PDF page {n}"
-        pages.append((n, xhtml(label, f'<section id="p{n:04d}">\n<p class="pg">{label} · PDF p{n:04d} · <a href="o{n:04d}.xhtml">original page</a></p>\n{body}\n</section>')))
+        lab = html.escape(label)  # a PDF page label is any string; xhtml() escapes the title itself
+        pages.append((n, xhtml(label, f'<section id="p{n:04d}">\n<p class="pg">{lab} · PDF p{n:04d} · <a href="o{n:04d}.xhtml">original page</a></p>\n{body}\n</section>')))
         images[f"pages/p{n:04d}.jpg"] = doc[n - 1].get_pixmap(dpi=96).tobytes(output="jpeg", jpg_quality=62)
-        originals.append((n, xhtml(f"{label} (original)", f'<p class="pg"><a href="p{n:04d}.xhtml#p{n:04d}">← back to text</a> · {label}</p>\n<figure class="orig"><img src="pages/p{n:04d}.jpg" alt="{label} as printed"/></figure>')))
+        originals.append((n, xhtml(f"{label} (original)", f'<p class="pg"><a href="p{n:04d}.xhtml#p{n:04d}">← back to text</a> · {lab}</p>\n<figure class="orig"><img src="pages/p{n:04d}.jpg" alt="{lab} as printed"/></figure>')))
 
     nav_doc = xhtml("Contents", f'<nav epub:type="toc" id="toc"><h1>Contents</h1>\n{nav_html(nav)}\n</nav>')
     heading = re.sub(r"\s+—.*", "", re.sub(r"^\s*(#+|-)\s*", "", toc_lines[start]))
