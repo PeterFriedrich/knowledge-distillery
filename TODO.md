@@ -28,6 +28,8 @@ symptom and re-measure the stated cause before acting on it.
 
 - [ ] **Owner runs:** `copy the existing reportcast code (v0.2) into ~/knowledge-distillery/reportcast/ on the box, or push it to a branch named reportcast-v0.2 on PeterFriedrich/knowledge-distillery` — it isn't on the box or GitHub yet, and the project's first module can't be built without it · confirm: `ls ~/knowledge-distillery/reportcast/ || gh api repos/PeterFriedrich/knowledge-distillery/branches/reportcast-v0.2 --jq .name` · blocks all build work, no deadline · since 2026-11-26
 
+- [ ] **`src/build_epub.py`: leftovers from the silent-drops review (PR for `5241e0b`, 2026-12-17).** (1) Text drawn twice in the same place (overprint, fake bold) is joined into one row as "XX" when its lines overlap, and would print twice if it lands in separate blocks; none seen in Chem 12, Chem 11 or Kleppmann, so first find a book that does it. (2) Diagram labels outside `figure_regions` ("H", "CH3", "(aq)", "e–") show as loose paragraphs; the removed dedupe used to hide some of them at random. Widen the regions, don't drop text. (3) A span counts as hidden only if an opaque fill wholly `contains` its bbox; a white-out box a point smaller than the glyph box keeps the text. Each changes Nelson EPUB output: add to `OLD_EPUB_FIXES` in the verify tool and a METHOD_CHANGES line.
+
 ## Done
 
 Closed items moved out of `## Open work` live in **`docs/TODO_archive.md`** — one line each below, reasoning there.
