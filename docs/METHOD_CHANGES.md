@@ -10,10 +10,11 @@ the commit and what changed. Rule: `docs/SIBLINGS.md` §3.
 
 Newest first.
 
-- 2026-12-18 `343e8bc`: `build_book_index.py` (outline toc) and profile
-  `nelson_chem12` write an unknown printed page as `?`, so `[––149]` becomes
-  `[?–149]` and `[–––]` becomes `[?–?]`. Chem 11 toc.md changes on 54 of 135
-  lines, the marker only; Chem 12 and Kleppmann toc.md unchanged (verify tool).
+- 2026-12-18 `343e8bc`: `build_book_index.py` (outline toc) writes an unknown
+  printed page as `?`, so `[––149]` becomes `[?–149]` and `[–––]` becomes
+  `[?–?]`. Chem 11 toc.md changes on 54 of 135 lines, the marker only. Chem 12
+  toc.md and examples.md and Kleppmann toc.md unchanged (verify tool); profile
+  `nelson_chem12` keeps its own `–` fallback, which no Chem 12 page reaches.
   Page text and EPUBs unchanged.
 
 - 2026-12-17 `5241e0b`: `build_epub.py` no longer drops a row equal to the
