@@ -1,0 +1,89 @@
+# The Alberta breach timeline (owner's brief, 2026-12-17, plus the alberta.ca
+# release of Dec 17) as items the ledger replays. Texts are short paraphrases or
+# short quotes of public statements. `labels` is the hand-labelled set of facts
+# each item should match; tests compare the keyword matcher against it.
+#
+# Times are UTC. Where the brief gives only a day, the hour is assumed and only
+# the order matters: National Observer's report is placed before the alberta.ca
+# release so the REPORTED -> CONFIRMED step can be tested.
+
+[[item]]
+id = "rl-1"
+source = "ransomware-live"
+url = "https://www.ransomware.live/id/U3RhdGUgb2YgQWxiZXJ0YSAoQ2FuYWRhKUBhenVy"
+stated_at = "2026-12-12T17:01:28Z"
+text = """Azur claims State of Alberta (Canada).
+Status: waiting | Data size: 523GB
+- Wildfire data (FIRE_PROD): fires, incidents, operations, weather
+- HR & Finance (PII): employees, earnings, invoices
+- Azure Storage: 26 accounts, 415 GB
+- Source: GitHub backup + scripts
+- Total: 523 GB"""
+labels = ["claim-azur-alberta", "claim-size", "wildfire-data", "hr-pay-data", "claim-azure-storage", "claim-github-backup"]
+
+[[item]]
+id = "gov-dec14"
+source = "glubish-x"
+url = "manual:glubish-2026-12-14"
+stated_at = "2026-12-14T18:00:00Z"
+text = """There is no evidence confirming that Albertans' information was breached.
+Some systems were taken offline as a precaution. We are working with the Canadian Centre for Cyber Security."""
+labels = ["gov-no-evidence", "systems-offline", "cccs-involved"]
+
+[[item]]
+id = "rl-2"
+source = "ransomware-live"
+url = "https://www.ransomware.live/id/U3RhdGUgb2YgQWxiZXJ0YSBbVVBEQVRFXUBhenVy"
+stated_at = "2026-12-15T13:28:13Z"
+text = """Azur claims State of Alberta [UPDATE].
+Status: leaked | Data size: 523GB
+LEAKED"""
+labels = ["claim-azur-alberta", "claim-size", "claim-released"]
+
+[[item]]
+id = "agg-1"
+source = "aggregators"
+url = "https://breachnews.com/example-alberta-azur"
+stated_at = "2026-12-16T12:00:00Z"
+text = """Hackers in the Azur group leaked social insurance numbers and health care numbers of Albertans after breaching the Alberta government."""
+labels = ["claim-azur-alberta", "claim-released", "cat-sin", "cat-health-numbers"]
+
+[[item]]
+id = "gov-dec16"
+source = "glubish-x"
+url = "manual:glubish-2026-12-16"
+stated_at = "2026-12-16T20:37:00Z"
+text = """The Government of Alberta is investigating a cybersecurity incident. Some personal information of Albertans was accessed."""
+labels = ["gov-pi-accessed"]
+
+[[item]]
+id = "deepdive-1"
+source = "aggregators"
+url = "https://thedeepdive.ca/example-premier-cyber"
+stated_at = "2026-12-17T03:00:00Z"
+text = """The premier praised Alberta's cyber defences hours before the government confirmed the breach."""
+labels = []
+
+[[item]]
+id = "no-1"
+source = "national-observer"
+url = "manual:national-observer-2026-12-17"
+stated_at = "2026-12-17T15:00:00Z"
+text = """The province confirmed a criminal group shared Albertans' personal information online. About 500 GB is estimated to be in the leak, including names, addresses, birth dates, provincial health care numbers and social insurance numbers. A senior civil servant said thousands of records were included."""
+labels = ["claim-released", "gov-pi-accessed", "claim-size", "cat-names", "cat-addresses", "cat-birth-dates", "cat-health-numbers", "cat-sin", "thousands-records"]
+
+[[item]]
+id = "ab-release-dec17"
+source = "alberta-news"
+url = "https://www.alberta.ca/announcements.cfm?xID=9830738BA0264-D60A-7862-A2294DEC3C0F58B6"
+stated_at = "2026-12-17T22:00:00Z"
+text = """An unauthorized party gained access to government systems and has since released some data online. A review has confirmed that the released data includes personal information, which may include names, dates of birth, addresses, Alberta health care numbers, and social insurance numbers. The government is working with the Canadian Centre for Cyber Security and other cybersecurity experts. The Information and Privacy Commissioner has been made aware of the incident. Impacted individuals will be notified, as required under the Protection of Privacy Act. The Government of Alberta will not call, text or email you to ask for your social insurance number, banking information, passwords or payment related to this incident."""
+labels = ["claim-released", "gov-pi-accessed", "cat-names", "cat-birth-dates", "cat-addresses", "cat-health-numbers", "cat-sin", "cccs-involved", "oipc-aware", "notify-individuals"]
+
+[[item]]
+id = "ns-cbc"
+source = "cbc"
+url = "https://www.cbc.ca/news/canada/nova-scotia/example-ns-health-cyber"
+stated_at = "2026-12-16T16:00:00Z"
+text = """Nova Scotia's Cyber Security and Digital Solutions department says it is aware of alleged claims and is investigating a possible cyberattack on Nova Scotia Health."""
+labels = []
