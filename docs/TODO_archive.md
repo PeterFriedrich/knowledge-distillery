@@ -8,6 +8,9 @@ Items are verbatim as they were closed, newest-moved first in the order they app
 
 ---
 
+- [x] **`src/build_book_index.py`: show an unknown printed page as `[?–149]` (chemistry-sim's suggestion, 2026-12-16).** Today it renders as `[––149]` / `[–––]`. Change `label` in `outline_toc`. This changes Chem 11's toc.md, so add a method-change line and tell chemistry-sim. Optional. — CLOSED 2026-12-18: `343e8bc`; Chem 11 toc.md changes on 54 lines, marker only; chemistry-sim told.
+
+
 - [x] **`src/build_epub.py`: two silent drops, pre-existing in the ported code (found by /code-review on the step 3 PR, 2026-12-17).** (1) `page_items` treats a fill with opacity 0 as opaque (`(d.get("fill_opacity") or 1) > 0.9`), so text drawn before an invisible shape is dropped as hidden. (2) A row whose text equals the previous kept row is dropped (`plain == last`, and `last` spans blocks), so genuine repeats in a list or table vanish. Both break "no silent data drops"; fixing either changes Nelson EPUB output, so re-run `tools/verify_textbook_port.py` and record the change. — CLOSED 2026-12-17: both fixed in `5241e0b`; the dedupe hit 262 rows in Chem 12 and 217 in Chem 11, all real text; Unit 5 EPUB changes on 3 pages; `docs/METHOD_CHANGES.md`.
 
 

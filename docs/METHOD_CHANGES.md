@@ -10,6 +10,12 @@ the commit and what changed. Rule: `docs/SIBLINGS.md` §3.
 
 Newest first.
 
+- 2026-12-18 `343e8bc`: `build_book_index.py` (outline toc) and profile
+  `nelson_chem12` write an unknown printed page as `?`, so `[––149]` becomes
+  `[?–149]` and `[–––]` becomes `[?–?]`. Chem 11 toc.md changes on 54 of 135
+  lines, the marker only; Chem 12 and Kleppmann toc.md unchanged (verify tool).
+  Page text and EPUBs unchanged.
+
 - 2026-12-17 `5241e0b`: `build_epub.py` no longer drops a row equal to the
   previous kept row (it hit 262 rows in Chem 12 and 217 in Chem 11, all real
   text elsewhere on the page: diagram labels such as "H" or "(aq)", repeated
