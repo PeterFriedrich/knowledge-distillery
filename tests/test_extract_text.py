@@ -93,6 +93,21 @@ def test_outline_toc_reads_printed_page_from_profile_pattern(tmp_path):
         "- Chapter 1 — p0001–p0002 [12–13]"
 
 
+def test_outline_toc_marks_an_unknown_printed_page_with_a_question_mark(tmp_path):
+    doc = pymupdf.open()
+    for _ in range(2):
+        doc.new_page()
+    doc.set_toc([[1, "Cover", 1], [1, "Chapter 1", 2]])
+    doc.save(tmp_path / "b.pdf")
+    text = tmp_path / "home/text/book"
+    text.mkdir(parents=True)
+    (text / "p0001.txt").write_text("\n")
+    (text / "p0002.txt").write_text("The Nature of Matter 13\nbody\n")
+    assert _index(tmp_path, tmp_path / "b.pdf", "nelson_chem11").returncode == 0
+    assert (tmp_path / "home/index/book/toc.md").read_text().splitlines()[-2:] == \
+        ["- Cover — p0001–p0001 [?–?]", "- Chapter 1 — p0002–p0002 [13–13]"]
+
+
 def test_index_without_outline_or_profile_fails_loudly(tmp_path):
     _pdf(tmp_path / "b.pdf", ["words"])
     r = _index(tmp_path, tmp_path / "b.pdf")
