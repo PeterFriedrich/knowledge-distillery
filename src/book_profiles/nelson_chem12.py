@@ -216,7 +216,7 @@ def build_index(doc, pdf, source_id, home, generator):
         # swapped (p0740, p0741), and its labels don't know.
         t = (text_dir / f"p{p:04d}.txt").read_text(encoding="utf-8")
         m = re.search(r"^(\d{1,3}) .*NEL$|^.*?(\d{1,3}) ?NEL$", t, re.M)
-        return (m.group(1) or m.group(2)) if m else (doc[p - 1].get_label() or "–")
+        return (m.group(1) or m.group(2)) if m else (doc[p - 1].get_label() or "?")
 
     ref = lambda p: f"p{p:04d} [{label(p)}]"  # noqa: E731
     out = home / "index" / source_id
