@@ -270,3 +270,22 @@ def test_an_index_link_takes_the_date_printed_beside_it():
     items = list(nf.fetch_source(src, Fake(), [STORY]))
     assert [(i["url"][-5:], i["stated_at"], i["stated_at_basis"]) for i in items] == \
         [("xID=2", "2026-12-17T00:00:00Z", "index")]
+
+
+def test_the_350000_estimate_answers_how_many_are_affected():
+    # Sentences from the Dec 19 alberta.ca release, CBC and Global (live dry run,
+    # 2026-12-20); none matched a fact, so "How many people are affected?" stayed open.
+    for s in ("Alberta cybersecurity incident. It is estimated that approximately 350,000 individuals could be impacted, although this number may increase or decrease.",
+              "The province estimates about 350,000 people may be affected by the recent cyberattack on Alberta government systems.",
+              "Approximately 350K people impacted by cyberattack on Alberta government"):
+        assert "affected-count" in nl.match_facts(STORY, s), s
+    assert "affected-count" not in nl.match_facts(
+        STORY, "Alberta breach. More than 4,600 people and organizations had been affected by a breach of Global Affairs' system.")
+    it = dict(_items("ab-release-dec17")[-1], id="ab-release-dec19", stated_at="2026-12-19T18:00:00Z",
+              seen_at="2026-12-19T18:00:00Z", url="https://www.alberta.ca/announcements.cfm?xID=983219",
+              text="Alberta cybersecurity incident: it is estimated that approximately 350,000 individuals could be impacted.")
+    led = nl.replay(STORY, _items() + [it])
+    assert led["facts"]["affected-count"]["status"] == "CONFIRMED"
+    md = nd.render(STORY, led, since="2026-12-19T00:00:00Z", now="2026-12-20T12:00:00Z")
+    q = [ln for ln in md.split("### Open questions")[1].split("###")[0].splitlines() if "How many people" in ln]
+    assert q and "answered" in q[0] and "350,000" in q[0]

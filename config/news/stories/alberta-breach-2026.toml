@@ -112,6 +112,11 @@ text = "Thousands of records are in the leak (senior civil servant)."
 match = [["thousands"], ["records", "people", "albertans", "individuals"]]
 
 [[fact]]
+id = "affected-count"
+text = "About 350,000 people may be affected (government estimate, Dec 19; it may rise or fall as the review removes duplicates)."
+match = [["\\b350,000\\b", "\\b350 000\\b", "\\b350 ?k\\b"], ["affected", "impacted", "compromised", "individuals", "people", "albertans"]]
+
+[[fact]]
 id = "oipc-aware"
 text = "Alberta's Information and Privacy Commissioner has been told."
 match = [["privacy commissioner", "\\boipc\\b"], ["aware", "notified", "informed", "told"]]
@@ -137,6 +142,7 @@ exclude = ["calling on", "demand", "\\burg(e|es|ing)\\b", "\\bshould\\b", "explo
 [[question]]
 id = "q-count"
 text = "How many people are affected?"
+answered_by = ["affected-count"]
 partial = ["thousands-records"]
 
 [[question]]
