@@ -207,6 +207,22 @@ own copy; `copier update` keeps that edit.
 6. **An upstream data defect found on the way** goes in `docs/DATA_ISSUES.md`,
    with whether the publisher has been told.
 
+## Sharing an output with another project
+
+When one project reads a table another project derives (rather than
+re-deriving it from the same sources):
+
+- **The publisher** commits the table with its schema (columns, units, one
+  row means) and its data vintage, and tags the commit. A schema change is
+  plan-first (step 1.1) and gets a new tag.
+- **The consumer** reads it at a tag or commit, never from the publisher's
+  `master`, and checks a checksum, vendored or fetched. It records the source
+  in `data/DATA.md` like any other: `<repo>@<tag>` as the dataset id, plus the
+  checksum. Moving to a newer tag is a change in the consumer, shown old → new.
+
+Why: read from `master`, a publisher's change turns the consumer's CI red, or
+silently moves its numbers.
+
 ## When to stop and ask
 
 - A plan-first change (step 1.1).

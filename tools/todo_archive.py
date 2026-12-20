@@ -16,6 +16,7 @@ Verifies that no line is lost before writing anything, and REFUSES to archive a
 closed item that still has unchecked children (`--allow-open-children` to
 override) — those are live work, and the archive is where nobody looks for it.
 """
+import datetime
 import pathlib
 import re
 import sys
@@ -39,6 +40,10 @@ def title_of(block):
         m = re.search(pat, head)
         if m:
             t = m.group(1)
+            # `todo_ids.py --assign` bolds only the ID on an item with no bold
+            # title (`**T-58.** fix the loader`); keep the text, not just the ID.
+            if re.fullmatch(r"T-\d+(?: \([A-Z]{1,3}\d{0,2}\))?\.?", t.strip()):
+                t = f"{t} {head[m.end():]}"
             break
     else:
         t = ITEM.sub("", block[0]).strip()
@@ -46,15 +51,21 @@ def title_of(block):
     return t[:150]
 
 
-def done_marker(block):
-    """Pull a 'DONE <date>' / 'SHIPPED <date>' style marker if present."""
+def done_marker(block, today):
+    """A 'DONE <date>' / 'SHIPPED <date>' style marker, else 'archived <today>'.
+
+    No bare-date fallback: the first date in an unmarked item is its title's or
+    its open date, and in `## Done` it read as the close date (edmonton-civic-map,
+    2026-12-05). The archive run's date is labelled so it can't be taken for one.
+    A close date written with no marker word (`~~**T-5. Fix**~~ 2026-11-30`) is
+    dropped too: nothing tells it apart from a title or open date.
+    """
     head = " ".join(l.strip() for l in block[:6])
     m = re.search(r"(✅\s*)?\b(DONE|COMPLETE|SHIPPED|LOCKED|EXECUTED|CLOSED|DECIDED|BUILT)\b"
                   r"[^.|]{0,40}?(\d{4}-\d{2}-\d{2})", head, re.I)
     if m:
         return f"{m.group(2).upper()} {m.group(3)}"
-    m = re.search(r"(\d{4}-\d{2}-\d{2})", head)
-    return m.group(1) if m else ""
+    return f"archived {today}"
 
 
 def main(allow_open_children=False):
@@ -83,12 +94,33 @@ def main(allow_open_children=False):
             segments.append(cur)
         else:
             cur[1].append(l)
+    # An item's trailing blank lines are layout, not item. Archived with it,
+    # they took the blank line before the next `###` along (T-24). Split them
+    # off as a "gap": a closed item's gap stays only where the kept text before
+    # it doesn't already end blank, so blank-separated items don't double up.
+    split = []
+    for kind, s in segments:
+        n = len(s)
+        while kind == "item" and n > 1 and not s[n - 1].strip():
+            n -= 1
+        split.append((kind, s[:n]))
+        if n < len(s):
+            split.append(("gap", s[n:]))
+    segments = split
     blocks = [s for kind, s in segments if kind == "item"]
 
     closed = [b for b in blocks if ITEM.match(b[0]).group(1) == "x"]
     still_open = [b for b in blocks if ITEM.match(b[0]).group(1) == " "]
-    kept_body = [l for kind, s in segments
-                 if kind == "text" or ITEM.match(s[0]).group(1) == " " for l in s]
+    kept_body, dropped_gaps, prev_closed = [], [], False
+    for kind, s in segments:
+        if kind == "item":
+            prev_closed = ITEM.match(s[0]).group(1) == "x"
+            if not prev_closed:
+                kept_body += s
+        elif kind == "gap" and prev_closed and (not kept_body or not kept_body[-1].strip()):
+            dropped_gaps += s
+        else:
+            kept_body += s
     if not closed:
         print("todo_archive: nothing closed to move")
         return 0
@@ -156,10 +188,9 @@ def main(allow_open_children=False):
 
     # --- one-line entries for TODO.md's ## Done ---
     stubs = []
+    today = datetime.date.today().isoformat()
     for b in closed:
-        t = title_of(b)
-        d = done_marker(b)
-        stubs.append(f"- [x] **{t}**" + (f" — {d}" if d else "") +
+        stubs.append(f"- [x] **{title_of(b)}** — {done_marker(b, today)}"
                      " · `docs/TODO_archive.md`")
 
     # Exactly ONE banner, always. This used to be prepended unconditionally while
@@ -181,9 +212,10 @@ def main(allow_open_children=False):
     # --- accounting: no closed line may vanish ---
     moved = sum(len(b) for b in closed)
     kept = sum(len(b) for b in still_open)
-    if moved + len(kept_body) != len(body):
+    if moved + len(kept_body) + len(dropped_gaps) != len(body):
         print(f"todo_archive: REFUSING TO WRITE — {len(body)} body lines in, "
-              f"{moved} moved + {len(kept_body)} kept out")
+              f"{moved} moved + {len(kept_body)} kept + "
+              f"{len(dropped_gaps)} blank dropped out")
         return 1
     # The archive only ever grows. This is the guard that would have caught the
     # overwrite bug above on its first destructive run, so it checks the SIZE of
