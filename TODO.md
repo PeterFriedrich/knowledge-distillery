@@ -8,6 +8,21 @@ group them; closed items are moved to `docs/TODO_archive.md` by the tool, which
 leaves a one-line stub under `## Done`. An open item can be stale — reproduce the
 symptom and re-measure the stated cause before acting on it.
 
+**Item IDs** (`tools/todo_ids.py`, checked by `tests/test_todo_ids.py`): each
+item line starts `- [ ] **T-12. Title.**`. An ID is never reused or renumbered,
+and the `## Done` stub keeps it. `python tools/todo_ids.py --next` gives the next
+free one; `--assign` numbers items that have none (the check is off until a repo's
+first ID). Sub-steps are cited as
+"T-12 step 3". `Owner runs:` lines take no ID.
+
+**By-hand actions** only the owner can do (a command a session's permissions
+block, a settings change) go under `### Waiting on the owner`, the last group in
+`## Open work`, one line each, so they can be collated across repos with
+`grep -n '^- \[ \] \*\*Owner runs:'` (anchored, so this example doesn't match):
+``- [ ] **Owner runs:** `<command or action>` — why · confirm: `<check>` · urgency · since YYYY-MM-DD``
+The SessionStart hook lists the open ones; run each `confirm:` check and tick
+the lines that pass.
+
 ## Open work
 
 - [ ] **First feed focus: AI safety (owner, 2026-12-10).** Build the first collect → filter → digest path for AI safety sources, with the private `ai-safety` project as the main reader and the owner of the filter profile. Plan and candidate sources: `docs/SPEC_ai_safety_focus.md`. Filter profile agreed 2026-12-11: `FILTER_PROFILE.md` on master of `PeterFriedrich/ai-safety` (private; PR #21); each digest entry names the `CANDIDATES.md` row it touches; ai-safety messages us when the profile changes. Next: propose the ingest module (check each candidate feed's URL and terms), then agree the digest folder with the ai-safety session. Done when one AI safety digest lands in `knowledge-distillery-data` and ai-safety has read it.
@@ -27,6 +42,8 @@ symptom and re-measure the stated cause before acting on it.
 - [ ] **Owner runs:** `copy the existing reportcast code (v0.2) into ~/knowledge-distillery/reportcast/ on the box, or push it to a branch named reportcast-v0.2 on PeterFriedrich/knowledge-distillery` — it isn't on the box or GitHub yet, and the project's first module can't be built without it · confirm: `ls ~/knowledge-distillery/reportcast/ || gh api repos/PeterFriedrich/knowledge-distillery/branches/reportcast-v0.2 --jq .name` · blocks all build work, no deadline · since 2026-11-26
 
 - [ ] **`src/build_epub.py`: leftovers from the silent-drops review (PR for `5241e0b`, 2026-12-17).** (1) Text drawn twice in the same place (overprint, fake bold) is joined into one row as "XX" when its lines overlap, and would print twice if it lands in separate blocks; none seen in Chem 12, Chem 11 or Kleppmann, so first find a book that does it. (2) Diagram labels outside `figure_regions` ("H", "CH3", "(aq)", "e–") show as loose paragraphs; the removed dedupe used to hide some of them at random. Widen the regions, don't drop text. (3) A span counts as hidden only if an opaque fill wholly `contains` its bbox; a white-out box a point smaller than the glyph box keeps the text. Each changes Nelson EPUB output: add to `OLD_EPUB_FIXES` in the verify tool and a METHOD_CHANGES line.
+
+### Waiting on the owner
 
 ## Done
 

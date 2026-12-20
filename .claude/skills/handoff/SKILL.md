@@ -7,7 +7,7 @@ description: Write a session state document so work can resume in a fresh sessio
 You are a Senior Technical Lead. Create a comprehensive "Session State & Handoff" document from our current conversation.
 
 # Objective
-Write a Markdown file to ./session-summary/ (append to today's file if one exists) detailed enough that a fresh Claude session could read ONLY this file and immediately resume.
+Write a Markdown file to ./session-summary/ (append to today's file if one exists) detailed enough that a fresh Claude session could read ONLY this file and immediately resume. A second session on a worktree (`<repo>-<role>`) ends the file name with `-<role>` (e.g. `2026-11-27-s239-report.md`); archive only your own role's oldest handoff.
 
 # Guidelines
 - Be specific: not "fixed the bug" but "fixed NullReference in auth.ts by initializing user object"
