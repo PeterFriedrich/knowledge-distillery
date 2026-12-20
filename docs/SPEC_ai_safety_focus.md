@@ -2,6 +2,11 @@
 
 Decided 2026-12-10 by the owner. Nothing is built yet.
 
+**Amended 2026-12-18:** the feed pipeline starts as a general news module
+whose first story is the Alberta government breach (`docs/SPEC_news.md`). AI
+safety becomes a later topic on that pipeline: its sources become a source
+registry and its filter profile a story or topic file there.
+
 ## Decision
 
 The first topic the feed modules collect, filter and digest is **AI safety**.
