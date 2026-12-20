@@ -73,8 +73,10 @@ sites, ever.
   syndicator counts as CP only if the text carries the CP credit.
 - A `page` source whose text changed becomes a new row, so a quiet edit to an
   official page shows up.
-- An undated item takes its fetch time as first seen; `page_date` reads
-  metadata first, then the first long-form date.
+- Dates: a feed entry's own date; for an `html_index` link, the date printed
+  just before it on the index (alberta.ca release pages carry none); else
+  `page_date` (page metadata, then the first long-form date). An undated item
+  takes its fetch time as first seen.
 
 ## Ledger rules
 

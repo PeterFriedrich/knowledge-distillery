@@ -249,3 +249,24 @@ def test_dry_run_false_matches_stay_fixed():
         STORY, "The OIPC said it got an email from the department that it was investigating allegations of a breach.")
     assert "oipc-investigation" in nl.match_facts(STORY, "The privacy commissioner has opened an investigation.")
     assert "credit-monitoring" not in nl.match_facts(STORY, "The opposition is calling on the province to offer credit monitoring.")
+
+
+def test_an_index_link_takes_the_date_printed_beside_it():
+    # alberta.ca release pages carry no date; the newsroom index prints it
+    # beside each link (live dry run, 2026-12-20).
+    index = ('<li><div class="goa-date">Dec 18, 2026</div><a href="/announcements.cfm?xID=1">Santa wants you home safe</a></li>'
+             '<li><div class="goa-date">Dec 17, 2026</div><a href="/announcements.cfm?xID=2">Update on the Alberta cybersecurity breach</a></li>')
+    pages = {"https://www.alberta.ca/news": index,
+             "https://www.alberta.ca/announcements.cfm?xID=2": "<p>Alberta breach: data released online.</p>"}
+
+    class Fake:
+        def get(self, url, sid):
+            return pages.get(url)
+
+        def log(self, *a):
+            pass
+
+    src = SOURCES["by_id"]["alberta-news"]
+    items = list(nf.fetch_source(src, Fake(), [STORY]))
+    assert [(i["url"][-5:], i["stated_at"], i["stated_at_basis"]) for i in items] == \
+        [("xID=2", "2026-12-17T00:00:00Z", "index")]

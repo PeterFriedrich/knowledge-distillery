@@ -303,9 +303,12 @@ def fetch_source(src, fetcher, stories):
             entries = []
             for m in re.finditer(r'(?is)<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', body):
                 if pat.search(m.group(1)):
+                    # Release pages may carry no date; the index prints it just before the link.
+                    near = DATE_LONG.findall(html_to_text(body[max(0, m.start() - 300):m.start()]))
+                    when = datetime.strptime(" ".join(near[-1]), "%b %d %Y").strftime("%Y-%m-%dT00:00:00Z") if near else None
                     entries.append({"title": " ".join(html_to_text(m.group(2)).split()),
                                     "link": urljoin(src["url"], html.unescape(m.group(1))),
-                                    "summary": "", "published": None})
+                                    "summary": "", "published": when, "basis": "index"})
         kept = [e for e in entries if _wanted(stories, f"{e['title']}\n{e['summary']}")]
         fetcher.log("entries", src["url"], f"{len(entries)} entries, {len(kept)} match a story")
         seen = set()
@@ -315,12 +318,12 @@ def fetch_source(src, fetcher, stories):
             seen.add(e["link"])
             page = fetcher.get(e["link"], src["id"])
             if page:
-                when, basis = (e["published"], "feed") if e["published"] else page_date(page)
+                when, basis = (e["published"], e.get("basis", "feed")) if e["published"] else page_date(page)
                 yield {"url": e["link"], "title": e["title"] or page_title(page), "text": html_to_text(page),
                        "stated_at": when, "stated_at_basis": basis, "via": kind}
             else:
                 yield {"url": e["link"], "title": e["title"], "text": e["summary"] or e["title"],
-                       "stated_at": e["published"], "stated_at_basis": "feed" if e["published"] else "seen",
+                       "stated_at": e["published"], "stated_at_basis": e.get("basis", "feed") if e["published"] else "seen",
                        "via": f"{kind}-summary"}
 
 
