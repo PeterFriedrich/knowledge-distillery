@@ -112,6 +112,11 @@ def _when(item):
     return datetime.fromisoformat(item.get("stated_at") or item["seen_at"])
 
 
+def _seen(item):
+    """When this item's evidence last changed: a later, stronger copy (changed_at) counts."""
+    return item.get("changed_at") or item.get("seen_at")
+
+
 def replay(story, items):
     facts = {f["id"]: {"id": f["id"], "text": f["text"], "status": "UNKNOWN",
                        "hedged": False, "evidence": [], "first_seen": {}}
@@ -122,7 +127,7 @@ def replay(story, items):
     def move(fid, to, item, reason=""):
         at = item.get("stated_at") or item.get("seen_at")
         h = {"fact": fid, "from": facts[fid]["status"], "to": to, "at": at,
-             "seen_at": item.get("seen_at"), "item_id": item["id"], "source_id": item["source_id"],
+             "seen_at": _seen(item), "item_id": item["id"], "source_id": item["source_id"],
              "source_name": item.get("source_name", item["source_id"]), "tier": item["tier"],
              "url": item["url"], "reason": reason}
         facts[fid]["status"] = to
@@ -157,6 +162,17 @@ def replay(story, items):
             target = TIER_STATUS[item["tier"]]
             if target and RANK[target] > RANK[facts[fid]["status"]]:
                 move(fid, target, item)
+                # Stated after an official reversal already on record: contradicted at once.
+                by = next((g["id"] for g in story["fact"] if fid in g.get("reverses", [])
+                           and any(e["tier"] == "A" for e in facts[g["id"]]["evidence"])), None)
+                if by:
+                    move(fid, "CONTRADICTED", item, reason=f"reversed by {by}")
+                    contradictions.append({
+                        "fact": fid, "by_fact": by, "item_id": item["id"],
+                        "at": item.get("stated_at"), "seen_at": _seen(item),
+                        "source_name": item.get("source_name", item["source_id"]),
+                        "url": item["url"]})
+                    continue
             if item["tier"] == "A":
                 for old in defs[fid].get("reverses", []):
                     # A fact no source has stated can't be contradicted.
@@ -164,7 +180,7 @@ def replay(story, items):
                         move(old, "CONTRADICTED", item, reason=f"reversed by {fid}")
                         contradictions.append({
                             "fact": old, "by_fact": fid, "item_id": item["id"],
-                            "at": item.get("stated_at"), "seen_at": item.get("seen_at"),
+                            "at": item.get("stated_at"), "seen_at": _seen(item),
                             "source_name": item.get("source_name", item["source_id"]),
                             "url": item["url"]})
 

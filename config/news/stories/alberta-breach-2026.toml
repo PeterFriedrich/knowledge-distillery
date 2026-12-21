@@ -17,6 +17,10 @@ relevant = [
   ["cyber", "breach", "azur", "hack", "\\bleak", "personal information", "ransomware"],
 ]
 
+# An official (Tier A) headline that hits one of these is fetched even when it
+# fails `relevant`: "Alberta" alone would pass nearly every alberta.ca release.
+follow = ["cyber", "breach", "\\bhack", "\\bleak", "personal information", "privacy", "ransomware", "credit (monitoring|protection)"]
+
 # A sentence with one of these is a hedged statement ("may include").
 hedges = ["\\bmay (include|have)\\b", "\\bmight\\b", "\\bpossibly\\b", "\\bbelieved to\\b", "\\balleged"]
 

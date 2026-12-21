@@ -289,3 +289,156 @@ def test_the_350000_estimate_answers_how_many_are_affected():
     md = nd.render(STORY, led, since="2026-12-19T00:00:00Z", now="2026-12-20T12:00:00Z")
     q = [ln for ln in md.split("### Open questions")[1].split("###")[0].splitlines() if "How many people" in ln]
     assert q and "answered" in q[0] and "350,000" in q[0]
+
+
+# --- /code-review medium on the branch, 2026-12-20 ---
+
+BREACH = "Alberta cyber breach: officials say government data was leaked."
+
+
+def test_a_tier_upgrade_moves_the_url_to_the_stronger_copy(tmp_path):
+    conn = nf.connect(tmp_path / "news.db")
+    nf.store_item(conn, SOURCES, {"url": "https://randomblog.example/x", "text": BREACH}, now="2026-12-17T00:00:00Z")
+    nf.store_item(conn, SOURCES, {"url": "https://www.cbc.ca/news/x", "source_id": "cbc", "text": BREACH},
+                  now="2026-12-19T00:00:00Z")
+    row = nf.load_items(conn)[0]
+    assert (row["source_id"], row["tier"], row["url"]) == ("cbc", "B", "https://www.cbc.ca/news/x")
+    assert row["also_at"] == ["https://randomblog.example/x"]
+
+
+def test_a_status_change_from_a_tier_upgrade_shows_as_changed(tmp_path):
+    conn = nf.connect(tmp_path / "news.db")
+    nf.store_item(conn, SOURCES, {"url": "https://randomblog.example/x", "text": BREACH,
+                                  "stated_at": "2026-12-17T00:00:00Z"}, now="2026-12-17T00:00:00Z")
+    nf.store_item(conn, SOURCES, {"url": "https://www.cbc.ca/news/x", "source_id": "cbc", "text": BREACH},
+                  now="2026-12-19T00:00:00Z")
+    led = nl.replay(STORY, nf.load_items(conn, SOURCES))
+    md = nd.render(STORY, led, since="2026-12-18T00:00:00Z", now="2026-12-19T01:00:00Z")
+    assert "UNKNOWN → REPORTED" in md.split("### What changed since")[1].split("###")[0]
+
+
+def test_a_second_digest_on_one_day_keeps_the_first(tmp_path):
+    db, out = tmp_path / "news.db", tmp_path / "digests"
+    conn = nf.connect(db)
+    nf.store_item(conn, SOURCES, {"url": "https://www.cbc.ca/news/x", "source_id": "cbc", "text": BREACH})
+    conn.close()
+    for _ in range(2):
+        assert nd.main(["--db", str(db), "--out", str(out)]) == 0
+    files = list(out.glob("*.md"))
+    assert len(files) == 1 and files[0].read_text().count("# News digest") == 2
+
+
+class FakeHTTP:
+    """Stands in for Fetcher in run(): serves pages by URL, records the log."""
+
+    def __init__(self, pages):
+        self.pages, self.logged = pages, []
+        self.log = lambda *a: None
+
+    def get(self, url, sid):
+        body = self.pages.get(url)
+        if isinstance(body, Exception):
+            raise body
+        return body
+
+
+def _reg(*srcs):
+    return {"user_agent": "kd-test/0", "delay_s": 5, "source": list(srcs), "by_id": {s["id"]: s for s in srcs}}
+
+
+def test_one_bad_source_does_not_stop_the_run(tmp_path):
+    conn = nf.connect(tmp_path / "news.db")
+    reg = _reg({"id": "rl", "tier": "C", "fetch": "ransomware_live", "url": "https://api.example/rl"},
+               {"id": "pg", "tier": "A", "fetch": "page", "url": "https://gov.example/p"})
+    http = FakeHTTP({"https://api.example/rl": "<html>error</html>", "https://gov.example/p": f"<p>{BREACH}</p>"})
+    run_at, counts = nf.run(conn, reg, [STORY], fetcher=http)
+    assert counts["pg"]["new"] == 1
+    logged = conn.execute("SELECT source_id, result FROM fetch_log").fetchall()
+    assert ("rl", "parse-error") in [tuple(r) for r in logged]
+
+
+def test_requests_to_one_host_are_spaced_across_sources(tmp_path, monkeypatch):
+    conn = nf.connect(tmp_path / "news.db")
+    reg = _reg({"id": "p1", "tier": "A", "fetch": "page", "url": "https://gov.example/a"},
+               {"id": "p2", "tier": "A", "fetch": "page", "url": "https://gov.example/b"})
+    raw_calls, sleeps = [], []
+    monkeypatch.setattr(nf.Fetcher, "_raw", lambda self, url: raw_calls.append(url) or f"<p>{BREACH} {url}</p>")
+    monkeypatch.setattr(nf.time, "sleep", sleeps.append)
+    nf.run(conn, reg, [STORY])
+    assert raw_calls.count("https://gov.example/robots.txt") == 1
+    assert sleeps and sleeps[-1] > 4
+
+
+def test_a_robots_txt_server_error_blocks_the_host(monkeypatch):
+    import urllib.error
+
+    def raw(self, url):
+        if url.endswith("/robots.txt"):
+            raise urllib.error.HTTPError(url, 503, "down", {}, None)
+        return "<p>page</p>"
+    monkeypatch.setattr(nf.Fetcher, "_raw", raw)
+    log = []
+    assert nf.Fetcher(_reg(), lambda *a: log.append(a)).get("https://news.example/x", "s") is None
+    monkeypatch.setattr(nf.Fetcher, "_raw", lambda self, url: (_ for _ in ()).throw(
+        urllib.error.HTTPError(url, 404, "nf", {}, None)) if url.endswith("/robots.txt") else "<p>page</p>")
+    assert nf.Fetcher(_reg(), lambda *a: None).get("https://news.example/x", "s") == "<p>page</p>"
+
+
+def test_a_claim_repeated_after_the_official_reversal_is_contradicted():
+    official = _one("gov", "glubish-x", "2026-12-16T20:00:00Z",
+                    "Alberta cybersecurity incident: some personal information of Albertans was accessed.")
+    late = _one("late", "cbc", "2026-12-17T10:00:00Z",
+                "Alberta breach: officials earlier said there was no evidence Albertans' information was breached.")
+    led = nl.replay(STORY, [official, late])
+    assert led["facts"]["gov-no-evidence"]["status"] == "CONTRADICTED"
+    assert [c["fact"] for c in led["contradictions"]] == ["gov-no-evidence"]
+
+
+def test_words_that_start_like_a_month_are_not_dates():
+    assert nf.page_date("<p>Ministerial Decision 3, 2026</p>") == (None, "seen")
+    assert nf.page_date("<p>Mayor 5, 2026</p>") == (None, "seen")
+    assert nf.page_date("<p>Feb 30, 2026</p>") == (None, "seen")
+    assert nf.page_date("<p>December 17, 2026</p>")[0] == "2026-12-17T00:00:00Z"
+    assert nf.page_date("<p>Sept. 5, 2026</p>")[0] == "2026-09-05T00:00:00Z"
+
+
+def test_an_atom_entry_takes_its_alternate_link():
+    xml = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>t</title>'
+           '<link rel="alternate" href="https://blog.example/post"/>'
+           '<link rel="self" href="https://blog.example/feeds/posts/default/123"/></entry></feed>')
+    assert nf.parse_feed(xml)[0]["link"] == "https://blog.example/post"
+
+
+def _index_fetch(index, pages, known=()):
+    got = []
+
+    class Fake:
+        def get(self, url, sid):
+            got.append(url)
+            return pages.get(url) if url != "https://www.alberta.ca/news" else index
+
+        def log(self, *a):
+            pass
+    items = list(nf.fetch_source(SOURCES["by_id"]["alberta-news"], Fake(), [STORY], known=set(known)))
+    return items, got
+
+
+def test_an_official_headline_without_alberta_in_it_is_still_fetched():
+    index = '<li><a href="/announcements.cfm?xID=3">Update on government cybersecurity incident</a></li>' \
+            '<li><a href="/announcements.cfm?xID=4">Santa wants you home safe</a></li>'
+    items, got = _index_fetch(index, {"https://www.alberta.ca/announcements.cfm?xID=3": f"<p>{BREACH}</p>"})
+    assert [i["url"][-5:] for i in items] == ["xID=3"]
+
+
+def test_a_link_already_stored_is_not_fetched_again():
+    index = '<li><a href="/announcements.cfm?xID=2">Update on the Alberta cybersecurity breach</a></li>'
+    url = "https://www.alberta.ca/announcements.cfm?xID=2"
+    items, got = _index_fetch(index, {url: f"<p>{BREACH}</p>"}, known=[url])
+    assert items == [] and url not in got
+
+
+def test_an_ordinary_official_headline_is_not_fetched():
+    # Live run, 2026-12-21: with "any relevance group" every alberta.ca release passed on "Alberta".
+    index = '<li><a href="/announcements.cfm?xID=5">Alberta invests in rural roads</a></li>'
+    items, got = _index_fetch(index, {"https://www.alberta.ca/announcements.cfm?xID=5": "<p>Roads.</p>"})
+    assert items == [] and len(got) == 1

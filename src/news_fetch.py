@@ -9,8 +9,9 @@ host are spaced by `delay_s` or the host's Crawl-delay, whichever is longer;
 
 Storage: one `items` row per distinct text. A copy of a text already stored
 under another URL (syndicated wire copy) is folded into the first row's
-`also_at`; a `page` source re-read with changed text becomes a new row, so a
-quiet edit to an official page is caught.
+`also_at` (a stronger copy takes over the row's url, source and tier); a `page`
+source re-read with changed text becomes a new row, so a quiet edit to an
+official page is caught. Feed and index links already stored are not re-fetched.
 
 Usage:
     python src/news_fetch.py run [--db PATH]          # fetch every fetchable source
@@ -55,7 +56,8 @@ CREATE TABLE IF NOT EXISTS items (
   stated_at_basis TEXT NOT NULL DEFAULT 'given',
   seen_at TEXT NOT NULL,
   also_at TEXT NOT NULL DEFAULT '[]',
-  via TEXT NOT NULL DEFAULT ''
+  via TEXT NOT NULL DEFAULT '',
+  changed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS items_hash ON items(text_hash);
 CREATE TABLE IF NOT EXISTS fetch_log (
@@ -77,6 +79,8 @@ def connect(path):
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    if "changed_at" not in [r[1] for r in conn.execute("PRAGMA table_info(items)")]:
+        conn.execute("ALTER TABLE items ADD COLUMN changed_at TEXT")
     return conn
 
 
@@ -99,13 +103,15 @@ def store_item(conn, sources, item, now=None):
         if row["url"] == item["url"]:
             return "same", row["id"]
         also = json.loads(row["also_at"])
-        if item["url"] not in also:
-            also.append(item["url"])
-        # Keep the strongest tier among the copies.
+        # Keep the strongest tier among the copies; url, source and tier name one copy.
+        # changed_at tells the digest the row's evidence moved after it was first seen.
         if nl.TIER_ORDER.index(tier) < nl.TIER_ORDER.index(row["tier"]):
-            conn.execute("UPDATE items SET also_at = ?, source_id = ?, tier = ? WHERE id = ?",
-                         (json.dumps(also), sid, tier, row["id"]))
+            also = [u for u in also if u != item["url"]] + [row["url"]]
+            conn.execute("UPDATE items SET url = ?, also_at = ?, source_id = ?, tier = ?, changed_at = ? WHERE id = ?",
+                         (item["url"], json.dumps(also), sid, tier, now, row["id"]))
         else:
+            if item["url"] not in also:
+                also.append(item["url"])
             conn.execute("UPDATE items SET also_at = ? WHERE id = ?", (json.dumps(also), row["id"]))
         conn.commit()
         return "duplicate", row["id"]
@@ -164,8 +170,12 @@ class Fetcher:
             try:
                 rp.parse(self._raw(f"{p.scheme}://{host}/robots.txt").splitlines())
             except urllib.error.HTTPError as e:
-                # The robots.txt convention: a missing file allows all, 401/403 deny all.
-                rp.parse([] if e.code >= 404 or e.code < 400 else ["User-agent: *", "Disallow: /"])
+                if e.code >= 500:  # RFC 9309: a server error means don't crawl the host
+                    self.robots[host] = (None, 0)
+                    self.log("robots-unreachable", url, f"HTTP {e.code}")
+                    return self.robots[host]
+                # Other 4xx: no rules, allow all; 401/403 are kept as deny all, the politer reading.
+                rp.parse(["User-agent: *", "Disallow: /"] if e.code in (401, 403) else [])
             except Exception as e:  # unreachable robots.txt: don't fetch the host
                 self.robots[host] = (None, 0)
                 self.log("robots-unreachable", url, f"{type(e).__name__}: {e}")
@@ -199,7 +209,17 @@ class Fetcher:
 
 
 DROP_TAGS = re.compile(r"(?is)<(script|style|nav|header|footer|aside|noscript|svg|form)\b.*?</\1>")
-DATE_LONG = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),\s+(\d{4})\b")
+DATE_LONG = re.compile(r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
+                       r"|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{1,2}),\s+(\d{4})\b")
+
+
+def _long_date(groups):
+    """ISO midnight for a DATE_LONG match, or None for an impossible day."""
+    month, day, year = groups
+    try:
+        return datetime.strptime(f"{month[:3]} {day} {year}", "%b %d %Y").strftime("%Y-%m-%dT00:00:00Z")
+    except ValueError:
+        return None
 
 
 def html_to_text(page):
@@ -228,9 +248,8 @@ def page_date(page):
             except ValueError:
                 pass
     m = DATE_LONG.search(html_to_text(page))
-    if m:
-        d = datetime.strptime(" ".join(m.groups()), "%b %d %Y")
-        return d.strftime("%Y-%m-%dT00:00:00Z"), "page-date"
+    if m and _long_date(m.groups()):
+        return _long_date(m.groups()), "page-date"
     return None, "seen"
 
 
@@ -257,7 +276,9 @@ def parse_feed(xml_text):
         if tag not in ("item", "entry"):
             continue
         f = {c.tag.rsplit("}", 1)[-1]: c for c in el}
-        link = f.get("link")
+        # Atom entries can carry several links (self, edit, replies); the article is rel=alternate or no rel.
+        links = [c for c in el if c.tag.rsplit("}", 1)[-1] == "link"]
+        link = next((c for c in links if c.get("rel", "alternate") == "alternate"), links[0] if links else None)
         href = (link.get("href") or (link.text or "")).strip() if link is not None else ""
         summary = f.get("description") if f.get("description") is not None else f.get("summary", f.get("content"))
         date = next((f[k].text for k in ("pubDate", "published", "updated", "date") if f.get(k) is not None), None)
@@ -268,12 +289,17 @@ def parse_feed(xml_text):
     return out
 
 
-def _wanted(stories, text):
-    return any(nl.relevant(s, text) for s in stories)
+def _wanted(stories, text, tier):
+    """Pre-filter on a headline. An official (Tier A) headline passes on any of a story's
+    `follow` words ("Update on government cybersecurity incident" names no province); the
+    full `relevant` test still runs on the fetched page in replay."""
+    return any(nl.relevant(s, text) or (tier == "A" and any(re.search(p, text, re.I) for p in s.get("follow", [])))
+               for s in stories)
 
 
-def fetch_source(src, fetcher, stories):
-    """Yield items for one source."""
+def fetch_source(src, fetcher, stories, known=frozenset()):
+    """Yield items for one source. Feed and index links in `known` (already stored)
+    are not fetched again; only `page` sources are re-read to catch edits."""
     kind = src["fetch"]
     if kind == "page":
         page = fetcher.get(src["url"], src["id"])
@@ -305,15 +331,15 @@ def fetch_source(src, fetcher, stories):
                 if pat.search(m.group(1)):
                     # Release pages may carry no date; the index prints it just before the link.
                     near = DATE_LONG.findall(html_to_text(body[max(0, m.start() - 300):m.start()]))
-                    when = datetime.strptime(" ".join(near[-1]), "%b %d %Y").strftime("%Y-%m-%dT00:00:00Z") if near else None
+                    when = _long_date(near[-1]) if near else None
                     entries.append({"title": " ".join(html_to_text(m.group(2)).split()),
                                     "link": urljoin(src["url"], html.unescape(m.group(1))),
                                     "summary": "", "published": when, "basis": "index"})
-        kept = [e for e in entries if _wanted(stories, f"{e['title']}\n{e['summary']}")]
+        kept = [e for e in entries if _wanted(stories, f"{e['title']}\n{e['summary']}", src.get("tier"))]
         fetcher.log("entries", src["url"], f"{len(entries)} entries, {len(kept)} match a story")
         seen = set()
         for e in kept:
-            if not e["link"] or e["link"] in seen:
+            if not e["link"] or e["link"] in seen or e["link"] in known:
                 continue
             seen.add(e["link"])
             page = fetcher.get(e["link"], src["id"])
@@ -327,9 +353,11 @@ def fetch_source(src, fetcher, stories):
                        "via": f"{kind}-summary"}
 
 
-def run(conn, sources, stories, only=None):
+def run(conn, sources, stories, only=None, fetcher=None):
     run_at = utcnow()
     counts = {}
+    # One fetcher for the whole run, so host spacing and the robots cache span sources.
+    fetcher = fetcher or Fetcher(sources, None)
     for src in fetchable(sources):
         if only and src["id"] not in only:
             continue
@@ -337,14 +365,19 @@ def run(conn, sources, stories, only=None):
         def log(result, url, detail, sid=src["id"]):
             conn.execute("INSERT INTO fetch_log VALUES (?, ?, ?, ?, ?)", (run_at, sid, url, result, detail))
 
-        fetcher = Fetcher(sources, log)
+        fetcher.log = log
+        known = {r["url"] for r in conn.execute("SELECT url FROM items")}
+        known |= {u for r in conn.execute("SELECT also_at FROM items") for u in json.loads(r["also_at"])}
         c = counts.setdefault(src["id"], {"new": 0, "same": 0, "duplicate": 0})
-        for item in fetch_source(src, fetcher, stories):
-            item["source_id"] = src["id"]
-            if not item["text"].strip():
-                log("empty-text", item["url"], "")
-                continue
-            c[store_item(conn, sources, item, now=run_at)[0]] += 1
+        try:
+            for item in fetch_source(src, fetcher, stories, known):
+                item["source_id"] = src["id"]
+                if not item["text"].strip():
+                    log("empty-text", item["url"], "")
+                    continue
+                c[store_item(conn, sources, item, now=run_at)[0]] += 1
+        except Exception as e:  # one bad response or config entry must not stop the other sources
+            log("parse-error", src.get("url", ""), f"{type(e).__name__}: {e}")
         conn.commit()
     return run_at, counts
 

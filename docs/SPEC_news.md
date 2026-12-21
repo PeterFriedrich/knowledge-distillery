@@ -29,7 +29,8 @@ December 2026. **Read before touching news fetch, ledger or digest.**
 
 Private data, in `knowledge-distillery-data` (`data/raw/private/`), never in
 this repo: the database `news/news.db` and the digests
-`news/digests/YYYY-MM-DD.md`. Fixtures in this repo are paraphrases of public
+`news/digests/YYYY-MM-DD.md` (a second run on one day appends to that day's
+file). Fixtures in this repo are paraphrases of public
 reporting, not copied article text.
 
 ## Source tiers
@@ -48,6 +49,9 @@ Fetch kinds: `feed` (RSS or Atom), `html_index` (an index page's matching
 links), `page` (one page re-read every run), `ransomware_live` (its JSON API for
 one group), `manual` (never fetched; added with `news_fetch.py add`), `none`
 (listed only so its domains get a tier).
+A `feed` or `html_index` link already stored is not fetched again; only `page`
+sources are re-read. Entries are kept by headline: a Tier A headline passes on one of the story's
+`follow` words, any other must pass the whole `relevant` test.
 
 **Manual on purpose:** the minister's X posts (X can't be polled without a paid API),
 National Observer (its robots.txt blocks named AI and media-monitoring bots;

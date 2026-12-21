@@ -143,7 +143,10 @@ def main(argv=None):
         return 0
     dest = Path(args.out) / f"{now[:10]}.md"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(out)
+    # A second run on one day appends: the first run's changes are recorded in `runs`
+    # and won't be reported again, so overwriting would lose them.
+    with dest.open("a") as fh:
+        fh.write(("\n---\n\n" if dest.stat().st_size else "") + out)
     for path in sorted(Path(args.stories).glob("*.toml")):
         conn.execute("INSERT INTO runs VALUES (?, ?, ?)", (now, nl.load_story(path)["id"], str(dest)))
     conn.commit()
