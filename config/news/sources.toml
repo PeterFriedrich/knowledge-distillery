@@ -1,0 +1,191 @@
+# Source registry for the news module (src/news_fetch.py, src/news_ledger.py).
+#
+# Tiers decide what a source can do to a fact's status:
+#   A  official or primary   -> can mark CONFIRMED
+#   B  reliable reporting    -> can mark REPORTED
+#   C  attacker-side trackers -> can mark CLAIMED (earliest signal)
+#   D  derivative aggregators -> a lead only; never changes a status
+# A domain not listed here is Tier D.
+#
+# fetch kinds:
+#   feed        RSS or Atom; entries whose title/summary match a story are followed
+#   html_index  an index page; links matching link_pattern whose anchor text
+#               matches a story are followed
+#   page        one page, re-read every run; a change in its text is a new item
+#   ransomware_live  the ransomware.live JSON API for one group
+#   manual      never fetched; the owner adds items with `news_fetch.py add`
+#   none        never fetched; listed so its domains get a tier
+#
+# Rules kept by the fetcher: robots.txt for our user agent, at least
+# `delay_s` between requests to one host (or the host's Crawl-delay if longer),
+# no Tor and no leak sites. A site that blocks AI or media-monitoring bots by
+# name is `manual` even where its robots.txt lets a generic agent in.
+
+user_agent = "news-digest/0.1 (personal, non-commercial)"
+delay_s = 5
+timeout_s = 25
+
+# --- Tier A: official or primary ---
+
+[[source]]
+id = "alberta-news"
+name = "alberta.ca newsroom"
+tier = "A"
+domains = ["alberta.ca"]
+fetch = "html_index"
+url = "https://www.alberta.ca/news"
+link_pattern = "announcements\\.cfm\\?xID="
+
+[[source]]
+id = "alberta-incident-page"
+name = "alberta.ca cybersecurity incident page"
+tier = "A"
+domains = []
+fetch = "page"
+url = "https://www.alberta.ca/cybersecurity-incident"
+
+[[source]]
+id = "glubish-x"
+name = "Nate Glubish on X"
+tier = "A"
+domains = ["x.com/nate_glubish", "twitter.com/nate_glubish"]
+fetch = "manual"
+note = "X can't be polled without a paid API; paste posts with news_fetch.py add."
+
+[[source]]
+id = "cccs"
+name = "Canadian Centre for Cyber Security"
+tier = "A"
+domains = ["cyber.gc.ca"]
+fetch = "feed"
+url = "https://www.cyber.gc.ca/api/cccs/atom/v1/get?feed=alerts_advisories&lang=en"
+
+[[source]]
+id = "oipc-ab"
+name = "Office of the Information and Privacy Commissioner of Alberta"
+tier = "A"
+domains = ["oipc.ab.ca"]
+fetch = "feed"
+url = "https://oipc.ab.ca/feed/"
+
+[[source]]
+id = "novascotia-news"
+name = "Nova Scotia government news"
+tier = "A"
+domains = ["novascotia.ca"]
+fetch = "feed"
+url = "https://novascotia.ca/news/rss/rss.asp"
+
+# --- Tier B: reliable reporting ---
+
+[[source]]
+id = "canadian-press"
+name = "The Canadian Press"
+tier = "B"
+domains = ["thecanadianpressnews.ca"]
+# Syndicated CP copy counts as CP only when the text credits it; a syndicator's
+# own stories fall through to Tier D. Identical copies collapse into one item.
+syndicators = ["thealbertan.com", "ca.yahoo.com", "ca.news.yahoo.com"]
+syndication_credit = "the canadian press"
+fetch = "feed"
+url = "https://www.thecanadianpressnews.ca/search/?f=rss"
+
+[[source]]
+id = "cbc"
+name = "CBC News"
+tier = "B"
+domains = ["cbc.ca"]
+fetch = "feed"
+url = "https://www.cbc.ca/webfeed/rss/rss-canada-edmonton"
+
+[[source]]
+id = "cbc-canada"
+name = "CBC News (Canada)"
+tier = "B"
+domains = []
+fetch = "feed"
+url = "https://www.cbc.ca/webfeed/rss/rss-canada"
+
+[[source]]
+id = "ctv"
+name = "CTV News"
+tier = "B"
+domains = ["ctvnews.ca"]
+fetch = "manual"
+note = "No working RSS found 2026-12-18 (old feed URL 404s)."
+
+[[source]]
+id = "global"
+name = "Global News"
+tier = "B"
+domains = ["globalnews.ca"]
+fetch = "feed"
+url = "https://globalnews.ca/edmonton/feed/"
+
+[[source]]
+id = "bnn"
+name = "BNN Bloomberg"
+tier = "B"
+domains = ["bnnbloomberg.ca"]
+fetch = "feed"
+url = "https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/"
+
+[[source]]
+id = "national-observer"
+name = "Canada's National Observer"
+tier = "B"
+domains = ["nationalobserver.com"]
+fetch = "manual"
+note = "robots.txt blocks AI and media-monitoring bots by name (ClaudeBot, Meltwater, Muckrack); read it yourself and paste."
+
+[[source]]
+id = "western-standard"
+name = "Western Standard"
+tier = "B"
+domains = ["westernstandard.news"]
+fetch = "feed"
+url = "https://www.westernstandard.news/feed"
+
+# --- Tier C: attacker-side trackers ---
+
+[[source]]
+id = "ransomware-live"
+name = "ransomware.live"
+tier = "C"
+domains = ["ransomware.live"]
+fetch = "ransomware_live"
+url = "https://api.ransomware.live/v2/groupvictims/azur"
+group = "Azur"
+
+[[source]]
+id = "ransomlook"
+name = "RansomLook"
+tier = "C"
+domains = ["ransomlook.io"]
+fetch = "manual"
+note = "Public API path not found 2026-12-18; ransomware.live covers the same listings."
+
+[[source]]
+id = "watchguard"
+name = "WatchGuard ransomware tracker"
+tier = "C"
+domains = ["watchguard.com"]
+fetch = "page"
+url = "https://www.watchguard.com/wgrd-security-hub/ransomware-tracker/azur-group"
+
+[[source]]
+id = "breachsense"
+name = "Breachsense"
+tier = "C"
+domains = ["breachsense.com"]
+fetch = "manual"
+note = "Page body is rendered by JavaScript; a plain fetch gets navigation only."
+
+# --- Tier D: derivative aggregators (leads only) ---
+
+[[source]]
+id = "aggregators"
+name = "Aggregators and auto-generated sites"
+tier = "D"
+domains = ["breachnews.com", "ransomnews.com", "cybersixt.com", "culturealberta.com", "archyde.com", "world-today-news.com", "ceoeconomy.com", "thedeepdive.ca"]
+fetch = "none"

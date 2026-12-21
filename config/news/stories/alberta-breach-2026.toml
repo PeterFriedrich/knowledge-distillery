@@ -1,0 +1,185 @@
+# One story the news module tracks fact by fact. Read by src/news_ledger.py.
+# Patterns are Python regexes, matched case-insensitively within one sentence.
+# `match` is a list of groups: every group needs one hit in the same sentence.
+# `exclude` drops a sentence that also matches any of its patterns.
+# Contradictions are declared, not detected: `reverses` names the earlier fact
+# that this one overturns once a Tier A source states it.
+
+id = "alberta-breach-2026"
+title = "Government of Alberta data breach (Azur), December 2026"
+# Items stated before this day are not part of the story, however well they
+# match (an Alberta privacy decision from Dec 7 matched "alberta" + "breach").
+since = "2026-12-12"
+
+# An item belongs to this story only if its whole text hits every group.
+relevant = [
+  ["alberta", "glubish"],
+  ["cyber", "breach", "azur", "hack", "\\bleak", "personal information", "ransomware"],
+]
+
+# An official (Tier A) headline that hits one of these is fetched even when it
+# fails `relevant`: "Alberta" alone would pass nearly every alberta.ca release.
+follow = ["cyber", "breach", "\\bhack", "\\bleak", "personal information", "privacy", "ransomware", "credit (monitoring|protection)"]
+
+# A sentence with one of these is a hedged statement ("may include").
+hedges = ["\\bmay (include|have)\\b", "\\bmight\\b", "\\bpossibly\\b", "\\bbelieved to\\b", "\\balleged"]
+
+[[fact]]
+id = "claim-azur-alberta"
+text = "Azur says it took data from the Government of Alberta (alberta.ca)."
+match = [["\\bazur\\b"], ["alberta"]]
+
+[[fact]]
+id = "claim-size"
+text = "About 500 GB of data was taken (Azur says 523 GB)."
+match = [["\\b52[0-9] ?gb\\b", "\\b500 ?gb\\b", "\\b5[0-9]{2} gigabytes"]]
+
+[[fact]]
+id = "claim-azure-storage"
+text = "415 GB came from 26 Azure storage accounts."
+match = [["\\bazure\\b"], ["\\b26 (azure |storage )?accounts", "\\b415 ?gb"]]
+
+[[fact]]
+id = "claim-github-backup"
+text = "The haul includes a GitHub backup and scripts."
+match = [["github"]]
+
+[[fact]]
+id = "wildfire-data"
+text = "Wildfire data is in the haul."
+match = [["wildfire"]]
+
+[[fact]]
+id = "hr-pay-data"
+text = "Employee HR and pay records are in the haul."
+match = [["employee", "\\bhr\\b", "payroll", "earnings", "\\bpay\\b"], ["data", "records", "\\bpii\\b", "finance"]]
+
+[[fact]]
+id = "claim-released"
+text = "The data has been released online."
+match = [["\\bleaked\\b", "released (some )?(data|information)", "shared .{0,60}online", "published .{0,40}online", "posted .{0,40}online"]]
+exclude = ["no evidence"]
+
+[[fact]]
+id = "gov-no-evidence"
+text = "Government: no evidence that Albertans' information was breached (Dec 14)."
+match = [["no evidence"], ["breach", "compromis", "accessed"]]
+
+[[fact]]
+id = "gov-pi-accessed"
+text = "Government: some personal information of Albertans was accessed (Dec 16)."
+match = [["personal information"], ["accessed", "released", "breach", "shared", "exposed"]]
+exclude = ["no evidence", "will not (call|ask)", "ask(ing)? for your"]
+reverses = ["gov-no-evidence"]
+
+[[fact]]
+id = "systems-offline"
+text = "Some government systems were taken offline as a precaution."
+match = [["offline"], ["precaution", "alberta", "province"]]
+
+[[fact]]
+id = "cccs-involved"
+text = "The Canadian Centre for Cyber Security is helping the government."
+match = [["canadian centre for cyber security", "\\bcccs\\b", "cyber centre"]]
+
+[[fact]]
+id = "cat-names"
+text = "Leaked personal information includes names."
+match = [["\\bnames\\b"], ["includ", "personal information", "exposed", "leak"]]
+
+[[fact]]
+id = "cat-birth-dates"
+text = "Leaked personal information includes dates of birth."
+match = [["dates? of birth", "birth ?dates?", "(?-i:\\bDOB\\b)"]]
+
+[[fact]]
+id = "cat-addresses"
+text = "Leaked personal information includes addresses."
+match = [["\\baddress(es)?\\b"], ["includ", "personal information", "exposed", "leak"]]
+exclude = ["email address", "ip address"]
+
+[[fact]]
+id = "cat-health-numbers"
+text = "Leaked personal information includes Alberta health care numbers."
+match = [["health[- ]?care numbers?", "health numbers?", "(?-i:\\bAHC\\b)"]]
+exclude = ["will not (call|ask)", "ask(ing)? for your", "never ask"]
+
+[[fact]]
+id = "cat-sin"
+text = "Leaked personal information includes social insurance numbers."
+match = [["social insurance numbers?", "(?-i:\\bSINs?\\b)"]]
+exclude = ["will not (call|ask)", "ask(ing)? for your", "never ask", "misused", "service canada"]
+
+[[fact]]
+id = "thousands-records"
+text = "Thousands of records are in the leak (senior civil servant)."
+match = [["thousands"], ["records", "people", "albertans", "individuals"]]
+
+[[fact]]
+id = "affected-count"
+text = "About 350,000 people may be affected (government estimate, Dec 19; it may rise or fall as the review removes duplicates)."
+match = [["\\b350,000\\b", "\\b350 000\\b", "\\b350 ?k\\b"], ["affected", "impacted", "compromised", "individuals", "people", "albertans"]]
+
+[[fact]]
+id = "oipc-aware"
+text = "Alberta's Information and Privacy Commissioner has been told."
+match = [["privacy commissioner", "\\boipc\\b"], ["aware", "notified", "informed", "told"]]
+
+[[fact]]
+id = "oipc-investigation"
+text = "Alberta's Information and Privacy Commissioner is investigating."
+# The commissioner must be the one investigating, not the department it heard from.
+match = [["(commissioner|\\boipc\\b)\\W+(\\w+\\W+){0,3}(is investigating|has opened|opened|launched|will investigate)", "(commissioner|\\boipc\\b)('s)? investigation"]]
+
+[[fact]]
+id = "notify-individuals"
+text = "Affected people will be notified."
+match = [["notif"], ["individuals", "people", "albertans", "affected"]]
+
+[[fact]]
+id = "credit-monitoring"
+text = "Affected people are offered credit monitoring."
+match = [["credit monitoring"]]
+exclude = ["calling on", "demand", "\\burg(e|es|ing)\\b", "\\bshould\\b", "explore"]
+
+# Open questions. `answered_by` facts close one; `partial` facts bear on it.
+[[question]]
+id = "q-count"
+text = "How many people are affected?"
+answered_by = ["affected-count"]
+partial = ["thousands-records"]
+
+[[question]]
+id = "q-systems"
+text = "Which ministries and systems?"
+partial = ["wildfire-data", "hr-pay-data", "systems-offline"]
+
+[[question]]
+id = "q-entry"
+text = "How did they get in (credential, key or token, misconfigured Azure storage, vendor)?"
+partial = ["claim-azure-storage", "claim-github-backup"]
+
+[[question]]
+id = "q-size"
+text = "Do the 523 GB figure and the claimed categories hold up?"
+partial = ["claim-size", "wildfire-data", "hr-pay-data"]
+
+[[question]]
+id = "q-cccs-date"
+text = "When did CCCS notify Alberta, and was it before the Dec 14 'no evidence' statement?"
+
+[[question]]
+id = "q-azur-other"
+text = "Has Azur hit other Canadian targets, including Nova Scotia Health?"
+
+[[question]]
+id = "q-oipc"
+text = "Does the Alberta OIPC open an investigation?"
+answered_by = ["oipc-investigation"]
+partial = ["oipc-aware"]
+
+[[question]]
+id = "q-notify"
+text = "How are affected people notified, and is credit monitoring offered?"
+answered_by = ["credit-monitoring"]
+partial = ["notify-individuals"]
