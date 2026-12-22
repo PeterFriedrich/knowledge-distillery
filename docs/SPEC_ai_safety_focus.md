@@ -27,14 +27,27 @@ Both ways, on the sibling channel (`SendMessage` between live box sessions,
 otherwise a `TODO.md` line in the other repo by PR; no GitHub issues):
 
 1. **knowledge-distillery → ai-safety:** digests and per-item notes are
-   written to `knowledge-distillery-data` (private), under a folder for the
-   topic. ai-safety reads them there; nothing is copied into its repo except
+   written to `knowledge-distillery-data` (private), under `ai-safety/`
+   (layout below). ai-safety reads them there; nothing is copied into its repo except
    the notes it writes itself. A digest that touches one of ai-safety's open
    candidates says which one.
 2. **ai-safety → knowledge-distillery:** the filter profile, i.e. what counts
    as relevant. ai-safety owns the list of the owner's current questions and
    directions; this project reads it and does not keep its own copy. When
    ai-safety's direction changes, it tells this project.
+
+**The `ai-safety/` section** (owner, 2026-12-22) holds everything relevant we
+find, whether or not a digest found it:
+
+- `ai-safety/README.md`: one row per item, with its link, why it matters, the
+  profile topic, and where its full text and note are.
+- `ai-safety/notes/`: summaries worth keeping, and later the digests.
+- Full text stays in `text/<source_id>/` like every other source, so existing
+  citations keep working.
+
+This project writes there. ai-safety asks for additions by message. When the
+owner asks about an AI safety post or episode, save its text and summary there
+and add the row.
 
 Public/private line: this repo is public, so it holds the pipeline and the
 source list only. Item text, digests and anything from ai-safety's notes stay
