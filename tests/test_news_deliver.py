@@ -36,7 +36,8 @@ class FakeGh:
         return {"repo view": json.dumps({"isPrivate": self.private}),
                 "issue view": json.dumps({"state": self.state, "body": (bodies or [""])[0],
                                           "comments": [{"body": b} for b in bodies[1:]]}),
-                "issue list": json.dumps([{"number": 7, "title": t} for t in self.open_titles()]),
+                "issue list": json.dumps([{"number": 7, "title": a[a.index("-t") + 1], "body": b}
+                                          for c, a, b in self.calls if c == "issue create"]),
                 "issue create": "https://github.com/o/r/issues/7", "issue comment": ""}[cmd]
 
     def open_titles(self):
@@ -157,13 +158,45 @@ def test_a_post_whose_reply_was_lost_is_not_posted_again(tmp_path, cmd):
     assert _deliver(conn, gh) == []
 
 
-def test_a_change_that_comes_back_is_posted_again():
-    """The marker must stop a retry only: the same statuses reached later are a new post."""
-    a = {"changed_at": "2026-12-20T00:00:00Z", "asked_at": None}
-    b = {**a, "changed_at": "2026-12-21T00:00:00Z"}
-    assert nv._marker(SID, "changes", a, {"f": "X"}) == nv._marker(SID, "changes", a, {"f": "X"})
-    assert nv._marker(SID, "changes", a, {"f": "X"}) != nv._marker(SID, "changes", b, {"f": "X"})
-    assert nv._marker(SID, "ask", a, {}) != nv._marker(SID, "ask", {**a, "asked_at": NOW}, {})
+def test_after_a_lost_reply_only_what_moved_since_is_posted(tmp_path):
+    conn, gh = _db(tmp_path, _items("gov-dec14")), FakeGh(lose=("issue create",))
+    with pytest.raises(RuntimeError, match="timed out"):
+        _deliver(conn, gh)
+    gh.lose = ()
+    _add(conn, _items("gov-dec16"))
+    assert _deliver(conn, gh) == [(SID, "changes", 7)]
+    assert [c for c, _ in gh.posts()] == ["issue create", "issue comment"]
+    changed = gh.posts()[-1][1].split("### What changed")[1].split("\n### ")[0]
+    assert "→ CONTRADICTED by" in changed and "Azur says it took data" not in changed
+
+
+def test_a_change_that_comes_back_is_posted_again(tmp_path):
+    """A marker stops a retry only: the same statuses reached again later are a new post."""
+    conn, gh = _db(tmp_path, _items("gov-dec14")), FakeGh()
+    _deliver(conn, gh)
+    for day in (23, 24):
+        conn.execute("UPDATE delivered SET status = 'UNKNOWN' WHERE key = 'claim-azur-alberta'")
+        assert _deliver(conn, gh, now=f"2026-12-{day}T12:00:00Z") == [(SID, "changes", 7)]
+    assert len(gh.posts()) == 3
+
+
+def test_a_new_story_does_not_take_over_an_issue_with_the_same_title(tmp_path):
+    conn, gh = _db(tmp_path, _items("gov-dec14")), FakeGh()
+    _deliver(conn, gh)
+    nv.deliver(conn, [{**STORY, "id": "same-title"}], SOURCES, "o/r", gh, now=NOW)
+    assert [c for c, _ in gh.posts()] == ["issue create", "issue create"]
+
+
+def test_a_failed_database_write_leaves_the_storys_record_whole(tmp_path):
+    conn, gh = _db(tmp_path, _items("gov-dec14")), FakeGh()
+    _deliver(conn, gh)
+    rows = conn.execute("SELECT COUNT(*) FROM delivered").fetchone()[0]
+    _add(conn, _items("gov-dec16"))
+    conn.execute(f"CREATE TRIGGER t BEFORE INSERT ON delivered WHEN NEW.story = '{SID}' "
+                 "BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+    with pytest.raises(RuntimeError, match="disk full"):
+        nv.deliver(conn, [STORY, {**STORY, "id": "z-next"}], SOURCES, "o/r", gh, now=NOW)
+    assert conn.execute("SELECT COUNT(*) FROM delivered WHERE story = ?", (SID,)).fetchone()[0] == rows
 
 
 def test_one_storys_missing_issue_does_not_stop_the_others(tmp_path):
@@ -309,6 +342,32 @@ def test_a_lost_database_stops_the_run_before_it_posts(tmp_path):
                       tmp_path / "digests", tmp_path / "export") == 1
         assert gh.open_titles() == [nr.FAIL_TITLE] and "restore it first" in gh.posts()[0][1]
         assert not pushed and not conn.execute("SELECT 1 FROM fetch_log").fetchone()
+
+
+def test_an_unreadable_backup_is_reported_but_stops_nothing_else(tmp_path):
+    (tmp_path / "export").mkdir()
+    (tmp_path / "export/items.jsonl").write_text("<<<<<<< HEAD\n")
+    gh = FakeGh()
+    assert _run(tmp_path, gh) == 1
+    assert len(gh.open_titles()) == 2 and "back up: JSONDecodeError" in gh.posts()[-1][1]
+    # With nothing in the database there is no telling what was lost, so that does stop it.
+    gh = FakeGh()
+    nr.run("o/r", tmp_path / "fresh.db", gh, lambda: None, NoNet(True), tmp_path / "digests", tmp_path / "export")
+    assert gh.open_titles() == [nr.FAIL_TITLE]
+    assert not nf.connect(tmp_path / "fresh.db").execute("SELECT 1 FROM fetch_log").fetchone()
+
+
+def test_a_row_removed_on_purpose_is_accepted_with_force(tmp_path):
+    conn = _db(tmp_path, _items("gov-dec14"))
+    _deliver(conn, FakeGh())
+    nx.export(conn, tmp_path / "out")
+    with conn:
+        conn.execute("DELETE FROM threads")
+    args = ["export", "--db", str(tmp_path / "news.db"), "--dir", str(tmp_path / "out")]
+    with pytest.raises(nx.RowsLost, match="--force"):
+        nx.main(args)
+    assert nx.main([*args, "--force"]) == 0
+    nx.check_nothing_lost(conn, tmp_path / "out")
 
 
 def test_a_posting_error_still_backs_up_and_commits(tmp_path):

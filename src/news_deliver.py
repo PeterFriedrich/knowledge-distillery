@@ -3,8 +3,9 @@
 One issue per story; later changes are comments on it. A change is a fact
 whose status differs from the one last posted (table `delivered`), or a
 question that became answered, so a post that fails is retried by the next run.
-Each post ends in a hidden marker naming the change; a retry that finds it on
-GitHub (the post went out but the reply was lost) records it, not posts again.
+Each post ends in a hidden marker holding the statuses it reported; a retry
+that finds it on GitHub (the post went out but the reply was lost) records those
+and posts only what changed since.
 Unmatched items and leads never cause a post. One story's error doesn't stop
 the others.
 
@@ -17,8 +18,8 @@ Usage:
 """
 
 import argparse
-import hashlib
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -63,10 +64,10 @@ def sync_threads(conn, repo, gh=gh, now=None):
     """Read back whether the owner closed or reopened each story's issue."""
     def sync(r):
         state = json.loads(gh("issue", "view", str(r["issue"]), "-R", repo, "--json", "state"))["state"]
-        if (r["state"], state) == ("CLOSED", "OPEN"):  # time spent closed isn't quiet time: restart the 30 days
-            conn.execute("UPDATE threads SET asked_at = ? WHERE story = ?", (now or nf.utcnow(), r["story"]))
-        conn.execute("UPDATE threads SET state = ? WHERE story = ?", (state, r["story"]))
-        conn.commit()
+        with conn:
+            if (r["state"], state) == ("CLOSED", "OPEN"):  # time spent closed isn't quiet time: restart the 30 days
+                conn.execute("UPDATE threads SET asked_at = ? WHERE story = ?", (now or nf.utcnow(), r["story"]))
+            conn.execute("UPDATE threads SET state = ? WHERE story = ?", (state, r["story"]))
 
     _each(conn.execute("SELECT story, issue, state FROM threads").fetchall(), "story", sync)
 
@@ -101,24 +102,35 @@ def change_lines(story, ledger, old, new):
     return lines
 
 
-def _marker(sid, kind, thread, new):
-    """Names one post. The thread's times move with each recorded post, so only a retry repeats a marker."""
-    times = [thread["changed_at"], thread["asked_at"]] if thread else []
-    return f"<!-- news {hashlib.sha256(json.dumps([sid, kind, times, new], sort_keys=True).encode()).hexdigest()[:16]} -->"
+def _marker(sid, kind, thread):
+    """Start of a post's marker. The thread's times move with each recorded post, so only a retry repeats it."""
+    return f"<!-- news {sid} {kind} {thread['changed_at'] if thread else '-'} {thread['asked_at'] if thread else '-'} "
 
 
-def _post(repo, thread, title, body, marker, gh):
-    """Post to the story's issue, or open it. Returns the issue number."""
+def _unrecorded(repo, sid, kind, thread, gh):
+    """(issue, statuses) of a post that reached GitHub but was never recorded; statuses is None if there is none."""
+    if thread:
+        issue = thread["issue"]
+        view = json.loads(gh("issue", "view", str(issue), "-R", repo, "--json", "body,comments"))
+        bodies = [view["body"], *(c["body"] for c in view["comments"])]
+    else:  # matched on the marker, not the title: another story's issue may have the same one
+        found = [i for i in json.loads(gh("issue", "list", "-R", repo, "--state", "all", "--limit", "1000",
+                                          "--json", "number,body")) if _marker(sid, kind, None) in i["body"]]
+        issue, bodies = (found[0]["number"], [found[0]["body"]]) if found else (None, [])
+    for b in reversed(bodies):
+        m = re.search(re.escape(_marker(sid, kind, thread)) + r"(\{.*\}) -->", b)
+        if m:
+            return issue, json.loads(m.group(1))
+    return issue, None
+
+
+def _post(repo, issue, title, body, marker, gh):
+    """Comment on the story's issue, or open it. Returns the issue number."""
     if len(body) > BODY_MAX:
         body = body[:BODY_MAX] + "\n\n_Cut short: GitHub's size limit. The full digest is in `news/digests/`._"
     body += f"\n\n{marker}"
-    issue = thread["issue"] if thread else next(
-        (i["number"] for i in json.loads(gh("issue", "list", "-R", repo, "--state", "all", "--limit", "1000",
-                                            "--json", "number,title")) if i["title"] == title), None)
     if issue:
-        there = json.loads(gh("issue", "view", str(issue), "-R", repo, "--json", "body,comments"))
-        if not any(marker in b for b in [there["body"], *(c["body"] for c in there["comments"])]):
-            gh("issue", "comment", str(issue), "-R", repo, "--body-file", "-", stdin=body)
+        gh("issue", "comment", str(issue), "-R", repo, "--body-file", "-", stdin=body)
         return issue
     url = gh("issue", "create", "-R", repo, "-t", title, "--body-file", "-", stdin=body)
     return int(url.rstrip("/").rsplit("/", 1)[-1])
@@ -151,12 +163,21 @@ def deliver(conn, stories, sources, repo, gh=gh, now=None, dry_run=False):
         if dry_run:
             print(f"--- {sid}: {kind}\n{body}\n")
             return sid, kind, thread["issue"] if thread else None
-        issue = _post(repo, thread, f"News: {story['title']}", body, _marker(sid, kind, thread, new), gh)
-        # Recorded only once the post went out, so a failed one is retried.
-        conn.execute("DELETE FROM delivered WHERE story = ?", (sid,))
-        conn.executemany("INSERT INTO delivered VALUES (?, ?, ?)", [(sid, k, v) for k, v in new.items()])
-        conn.execute("INSERT OR REPLACE INTO threads VALUES (?, ?, 'OPEN', ?, ?)", (sid, issue, changed_at, asked_at))
-        conn.commit()
+
+        def record(issue, state):
+            with conn:
+                conn.execute("DELETE FROM delivered WHERE story = ?", (sid,))
+                conn.executemany("INSERT INTO delivered VALUES (?, ?, ?)", [(sid, k, v) for k, v in state.items()])
+                conn.execute("INSERT OR REPLACE INTO threads VALUES (?, ?, 'OPEN', ?, ?)",
+                             (sid, issue, changed_at, asked_at))
+
+        issue, went_out = _unrecorded(repo, sid, kind, thread, gh)
+        if went_out is not None:
+            record(issue, went_out)
+            return one(story) or (sid, kind, issue)  # whatever moved after that post
+        marker = f"{_marker(sid, kind, thread)}{json.dumps(new)} -->"
+        issue = _post(repo, issue, f"News: {story['title']}", body, marker, gh)
+        record(issue, new)  # only once the post went out, so a failed one is retried
         return sid, kind, issue
 
     return [p for p in _each(stories, "id", one) if p]

@@ -95,7 +95,13 @@ def run(repo=nv.DEFAULT_REPO, db=nf.DEFAULT_DB, gh=nv.gh, push=commit_and_push, 
 
     def open_db():
         conn = nf.connect(db)
-        nx.check_nothing_lost(conn, backup)
+        try:
+            nx.check_nothing_lost(conn, backup)
+        except nx.RowsLost:
+            raise
+        except Exception:  # unreadable backup: the "back up" step reports it, and only an empty database must stop
+            if not conn.execute("SELECT 1 FROM items").fetchone():
+                raise
         return conn
 
     def fetch():

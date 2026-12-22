@@ -136,8 +136,9 @@ Restore first (`news_export.py restore`).
   thread. `src/news_deliver.py` posts when a fact's status differs from the one
   last posted, or a question becomes answered. Unmatched items and leads alone
   post nothing. What was posted is recorded only after the post went out, so a
-  failed post is retried. Each post ends in a hidden marker, so a retry
-  recognises a post that did go out but whose reply was lost. One story's error
+  failed post is retried. Each post ends in a hidden marker holding the
+  statuses it reported, so a retry recognises a post that did go out but whose
+  reply was lost, and posts only what changed since. One story's error
   doesn't stop the others. It refuses to post to a repo that isn't private.
 - **GitHub sends no email for your own activity unless the account setting
   "Include your own updates" is on**, and these issues are created as the
@@ -150,6 +151,8 @@ Restore first (`news_export.py restore`).
 - **Backup:** `news.db` stays out of git. `src/news_export.py` writes it as
   JSON lines to `news/export/` (`restore` rebuilds it), and refuses to replace
   a backup that holds rows the database lacks. `fetch_log` is not backed up.
+  After removing a row on purpose (a story whose issue was deleted on GitHub
+  needs its `threads` row gone to get a new one), run `export --force`.
   The run commits only when the data repo is on `main`, and pushes whatever
   commits `main` has. If the remote has a conflicting change, the rebase is
   undone, the commit stays local and the failure is reported.
