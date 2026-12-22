@@ -51,16 +51,20 @@ def _sources(f, limit=3):
     return "; ".join(out[:limit]) + (f"; +{more} more" if more > 0 else "")
 
 
-def render(story, ledger, since=None, now=None):
+def answers(question, facts):
+    return [facts[a] for a in question.get("answered_by", []) if facts[a]["status"] in ("CONFIRMED", "REPORTED")]
+
+
+def render(story, ledger, since=None, now=None, changes=None):
+    """One story's digest. `changes` replaces the time-based list of what changed."""
     facts = ledger["facts"]
     text_of = {fid: f["text"] for fid, f in facts.items()}
     md = [f"## {story['title']}", "", f"_Digest {now or nf.utcnow()}; changes since {since or 'the start'}._", ""]
 
     md.append(f"### What changed since {since or 'the start'}")
-    changes = [h for h in ledger["history"] if _after(h["seen_at"], since)]
-    md += [f"- **{text_of[h['fact']]}** {h['from']} → {h['to']}"
+    md += changes or [f"- **{text_of[h['fact']]}** {h['from']} → {h['to']}"
            f"{' (' + h['reason'] + ')' if h['reason'] else ''} — {_cite(h['source_name'], h['url'], h['at'])} ({h['tier']})"
-           for h in changes] or ["- Nothing new."]
+           for h in ledger["history"] if _after(h["seen_at"], since)] or ["- Nothing new."]
     md.append("")
 
     md.append("### Contradictions")
@@ -87,10 +91,10 @@ def render(story, ledger, since=None, now=None):
 
     md.append("### Open questions")
     for q in story.get("question", []):
-        answers = [facts[a] for a in q.get("answered_by", []) if facts[a]["status"] in ("CONFIRMED", "REPORTED")]
+        answered = answers(q, facts)
         partial = [facts[p] for p in q.get("partial", []) if facts[p]["evidence"]]
-        if answers:
-            state = "answered: " + "; ".join(f"{a['text']} ({_status(a)}, {_sources(a, 1)})" for a in answers)
+        if answered:
+            state = "answered: " + "; ".join(f"{a['text']} ({_status(a)}, {_sources(a, 1)})" for a in answered)
         elif partial:
             state = "open, partial: " + "; ".join(f"{p['text']} ({_status(p)}, {_sources(p, 1)})" for p in partial)
         else:
@@ -129,8 +133,8 @@ def main(argv=None):
     fetch_rows = conn.execute("SELECT * FROM fetch_log WHERE run_at = ?", (last_fetch,)).fetchall() if last_fetch else []
     now = nf.utcnow()
     parts = [f"# News digest {now[:10]}", ""]
-    for path in sorted(Path(args.stories).glob("*.toml")):
-        story = nl.load_story(path)
+    stories = nf.open_stories(conn, args.stories)
+    for story in stories:
         since = args.since or conn.execute("SELECT MAX(run_at) FROM runs WHERE story = ?",
                                            (story["id"],)).fetchone()[0]
         parts.append(render(story, nl.replay(story, items), since=since, now=now))
@@ -147,8 +151,8 @@ def main(argv=None):
     # and won't be reported again, so overwriting would lose them.
     with dest.open("a") as fh:
         fh.write(("\n---\n\n" if dest.stat().st_size else "") + out)
-    for path in sorted(Path(args.stories).glob("*.toml")):
-        conn.execute("INSERT INTO runs VALUES (?, ?, ?)", (now, nl.load_story(path)["id"], str(dest)))
+    for story in stories:
+        conn.execute("INSERT INTO runs VALUES (?, ?, ?)", (now, story["id"], str(dest)))
     conn.commit()
     print(dest)
     return 0
