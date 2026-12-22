@@ -25,10 +25,14 @@ December 2026. **Read before touching news fetch, ledger or digest.**
 | `src/news_fetch.py` | Fetches sources into SQLite (`run`), or stores one item by hand (`add`) |
 | `src/news_ledger.py` | Rebuilds each story's ledger from the stored items; `--labels` measures the matcher |
 | `src/news_digest.py` | Writes the daily Markdown digest |
+| `src/news_deliver.py` | Posts each story's changes to its GitHub issue |
+| `src/news_export.py` | Backs up the database as text, and restores it |
+| `src/news_run.py` | One full run of all of the above, then commit and push |
 | `tests/test_news.py`, `tests/fixtures/news/` | Evals: a fixture timeline replayed with hand labels |
+| `tests/test_news_deliver.py` | Guards for posting, backup and the full run |
 
 Private data, in `knowledge-distillery-data` (`data/raw/private/`), never in
-this repo: the database `news/news.db` and the digests
+this repo: the database `news/news.db`, its text backup `news/export/` and the digests
 `news/digests/YYYY-MM-DD.md` (a second run on one day appends to that day's
 file). Fixtures in this repo are paraphrases of public
 reporting, not copied article text.
@@ -119,19 +123,34 @@ nothing.
 - Keyword matching misses paraphrase. The owner's check-ins are the measure.
 - The fixture timeline assumes hours where the source gives only a day.
 
-## Not decided yet
+## Delivery, backup and stopping (owner, 2026-12-22)
 
-Needed before the first real run:
+`src/news_run.py` does one full run: fetch, digest, post, back up, commit and
+push to `knowledge-distillery-data`. Each step runs even if an earlier one
+failed.
 
-- **Delivery.** Recommended: the digest committed to
-  `knowledge-distillery-data/news/digests/`, plus an issue in that private repo
-  only on days with a status change or contradiction.
-- **`news.db` in git.** Recommended: no, since a binary file keeps every
-  version; commit the digests and back the database up some other way,
-  because vanished articles can't be fetched again. How is open.
-- **When a story stops being tracked.**
+- **Delivery: one GitHub issue per story in the private data repo**, opened by
+  the first change; later changes are comments, so GitHub's email keeps one
+  thread. `src/news_deliver.py` posts when a fact's status differs from the one
+  last posted, or a question becomes answered. Unmatched items and leads alone
+  post nothing. What was posted is recorded only after the post went out, so a
+  failed post is retried. It refuses to post to a repo that isn't private.
+- **GitHub sends no email for your own activity unless the account setting
+  "Include your own updates" is on**, and these issues are created as the
+  owner. Not yet confirmed that the emails arrive; the first real run shows it.
+- **Failures:** any error, no source answering, or fewer than half of the last
+  run's sources answering goes to one open "News run failed" issue, and the
+  exit code is 1. A single failing source shows only in the digest.
+- **Backup:** `news.db` stays out of git. `src/news_export.py` writes it as
+  JSON lines to `news/export/` (`restore` rebuilds it), and refuses to replace
+  a backup that holds items the database lacks. `fetch_log` is not backed up.
+- **Stopping a story:** the owner closes its issue, and the next run stops
+  fetching, digesting and posting it; reopening resumes. After 30 days without
+  a change the issue asks whether to close it, and asks again every 30 days.
+  Nothing closes itself.
 - **Scheduling.** Wait until it works by hand, then ask `server` for a daily
-  timer.
+  timer: run `news_run.py` under `stamp.sh` without `|| gh issue create`, since
+  it files its own failure issue.
 
 ## Later PRs
 

@@ -67,6 +67,13 @@ CREATE TABLE IF NOT EXISTS fetch_log (
 CREATE TABLE IF NOT EXISTS runs (
   run_at TEXT NOT NULL, story TEXT NOT NULL, digest TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS threads (
+  story TEXT PRIMARY KEY, issue INTEGER NOT NULL, state TEXT NOT NULL,
+  changed_at TEXT NOT NULL, asked_at TEXT
+);
+CREATE TABLE IF NOT EXISTS delivered (
+  story TEXT NOT NULL, key TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY (story, key)
+);
 """
 
 
@@ -82,6 +89,13 @@ def connect(path):
     if "changed_at" not in [r[1] for r in conn.execute("PRAGMA table_info(items)")]:
         conn.execute("ALTER TABLE items ADD COLUMN changed_at TEXT")
     return conn
+
+
+def open_stories(conn, stories_dir):
+    """Every story file except those whose GitHub issue the owner closed (src/news_deliver.py)."""
+    closed = {r["story"] for r in conn.execute("SELECT story FROM threads WHERE state = 'CLOSED'")}
+    stories = [nl.load_story(p) for p in sorted(Path(stories_dir).glob("*.toml"))]
+    return [s for s in stories if s["id"] not in closed]
 
 
 def text_hash(text):
@@ -409,7 +423,7 @@ def main(argv=None):
             "stated_at": _iso(args.at), "stated_at_basis": "given" if args.at else "seen", "via": "manual"})
         print(json.dumps({"result": result, "id": rid}))
         return 0
-    stories = [nl.load_story(p) for p in sorted(Path(args.stories).glob("*.toml"))]
+    stories = open_stories(conn, args.stories)
     run_at, counts = run(conn, sources, stories, args.only)
     rows = conn.execute("SELECT source_id, result, url, detail FROM fetch_log WHERE run_at = ?", (run_at,)).fetchall()
     print(json.dumps({"run_at": run_at, "stored": counts,
