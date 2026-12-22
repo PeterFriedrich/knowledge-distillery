@@ -42,7 +42,8 @@ def _status(f):
 
 def _sources(f, limit=3):
     seen, out = set(), []
-    for e in sorted(f["evidence"], key=lambda e: (nl.TIER_ORDER.index(e["tier"]), e["stated_at"] or "")):
+    # Firm wording before hedged: a source that later dropped its "may include" is cited for the firm statement.
+    for e in sorted(f["evidence"], key=lambda e: (nl.TIER_ORDER.index(e["tier"]), e["hedged"], e["stated_at"] or "")):
         if e["source_id"] in seen:
             continue
         seen.add(e["source_id"])

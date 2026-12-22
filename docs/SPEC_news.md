@@ -127,25 +127,38 @@ nothing.
 
 `src/news_run.py` does one full run: fetch, digest, post, back up, commit and
 push to `knowledge-distillery-data`. Each step runs even if an earlier one
-failed.
+failed, except when `news.db` lacks items or story issues the backup holds: the
+run then stops before fetching, because it would open every story's issue again.
+Restore first (`news_export.py restore`).
 
 - **Delivery: one GitHub issue per story in the private data repo**, opened by
   the first change; later changes are comments, so GitHub's email keeps one
   thread. `src/news_deliver.py` posts when a fact's status differs from the one
   last posted, or a question becomes answered. Unmatched items and leads alone
   post nothing. What was posted is recorded only after the post went out, so a
-  failed post is retried. It refuses to post to a repo that isn't private.
+  failed post is retried. Each post ends in a hidden marker holding the
+  statuses it reported, so a retry recognises a post that did go out but whose
+  reply was lost, and posts only what changed since. One story's error
+  doesn't stop the others. It refuses to post to a repo that isn't private.
 - **GitHub sends no email for your own activity unless the account setting
   "Include your own updates" is on**, and these issues are created as the
   owner. Not yet confirmed that the emails arrive; the first real run shows it.
 - **Failures:** any error, no source answering, or fewer than half of the last
   run's sources answering goes to one open "News run failed" issue, and the
-  exit code is 1. A single failing source shows only in the digest.
+  exit code is 1. A source whose page was empty, unparseable or listed no
+  entries doesn't count as answering. A single failing source shows only in the
+  digest. Not caught: a bot-check page served as an ordinary article page.
 - **Backup:** `news.db` stays out of git. `src/news_export.py` writes it as
   JSON lines to `news/export/` (`restore` rebuilds it), and refuses to replace
-  a backup that holds items the database lacks. `fetch_log` is not backed up.
+  a backup that holds rows the database lacks. `fetch_log` is not backed up.
+  After removing a row on purpose (a story whose issue was deleted on GitHub
+  needs its `threads` row gone to get a new one), run `export --force`.
+  The run commits only when the data repo is on `main`, and pushes whatever
+  commits `main` has. If the remote has a conflicting change, the rebase is
+  undone, the commit stays local and the failure is reported.
 - **Stopping a story:** the owner closes its issue, and the next run stops
-  fetching, digesting and posting it; reopening resumes. After 30 days without
+  fetching, digesting and posting it; reopening resumes and restarts the 30
+  days. After 30 days without
   a change the issue asks whether to close it, and asks again every 30 days.
   Nothing closes itself.
 - **Scheduling.** Wait until it works by hand, then ask `server` for a daily

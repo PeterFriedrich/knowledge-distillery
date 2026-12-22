@@ -2,8 +2,12 @@
 
 One issue per story; later changes are comments on it. A change is a fact
 whose status differs from the one last posted (table `delivered`), or a
-question that became answered, so a post that fails is retried by the next run
-and nothing is posted twice. Unmatched items and leads never cause a post.
+question that became answered, so a post that fails is retried by the next run.
+Each post ends in a hidden marker holding the statuses it reported; a retry
+that finds it on GitHub (the post went out but the reply was lost) records those
+and posts only what changed since.
+Unmatched items and leads never cause a post. One story's error doesn't stop
+the others.
 
 The owner stops a story by closing its issue and resumes it by reopening.
 After STALE_DAYS without a change the issue asks whether to close it; it is
@@ -15,6 +19,7 @@ Usage:
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -42,12 +47,29 @@ def require_private(repo, gh=gh):
         raise RuntimeError(f"{repo} is not private; nothing posted")
 
 
-def sync_threads(conn, repo, gh=gh):
+def _each(rows, name, fn):
+    """fn(row) for every row, then raise if any failed. Returns the results."""
+    out, errors = [], []
+    for r in rows:
+        try:
+            out.append(fn(r))
+        except Exception as e:
+            errors.append(f"{r[name]}: {type(e).__name__}: {e}")
+    if errors:
+        raise RuntimeError("; ".join(errors))
+    return out
+
+
+def sync_threads(conn, repo, gh=gh, now=None):
     """Read back whether the owner closed or reopened each story's issue."""
-    for r in conn.execute("SELECT story, issue FROM threads").fetchall():
+    def sync(r):
         state = json.loads(gh("issue", "view", str(r["issue"]), "-R", repo, "--json", "state"))["state"]
-        conn.execute("UPDATE threads SET state = ? WHERE story = ?", (state, r["story"]))
-    conn.commit()
+        with conn:
+            if (r["state"], state) == ("CLOSED", "OPEN"):  # time spent closed isn't quiet time: restart the 30 days
+                conn.execute("UPDATE threads SET asked_at = ? WHERE story = ?", (now or nf.utcnow(), r["story"]))
+            conn.execute("UPDATE threads SET state = ? WHERE story = ?", (state, r["story"]))
+
+    _each(conn.execute("SELECT story, issue, state FROM threads").fetchall(), "story", sync)
 
 
 def current_state(story, ledger):
@@ -80,12 +102,36 @@ def change_lines(story, ledger, old, new):
     return lines
 
 
-def _post(repo, thread, title, body, gh):
+def _marker(sid, kind, thread):
+    """Start of a post's marker. The thread's times move with each recorded post, so only a retry repeats it."""
+    return f"<!-- news {sid} {kind} {thread['changed_at'] if thread else '-'} {thread['asked_at'] if thread else '-'} "
+
+
+def _unrecorded(repo, sid, kind, thread, gh):
+    """(issue, statuses) of a post that reached GitHub but was never recorded; statuses is None if there is none."""
+    if thread:
+        issue = thread["issue"]
+        view = json.loads(gh("issue", "view", str(issue), "-R", repo, "--json", "body,comments"))
+        bodies = [view["body"], *(c["body"] for c in view["comments"])]
+    else:  # matched on the marker, not the title: another story's issue may have the same one
+        found = [i for i in json.loads(gh("issue", "list", "-R", repo, "--state", "all", "--limit", "1000",
+                                          "--json", "number,body")) if _marker(sid, kind, None) in i["body"]]
+        issue, bodies = (found[0]["number"], [found[0]["body"]]) if found else (None, [])
+    for b in reversed(bodies):
+        m = re.search(re.escape(_marker(sid, kind, thread)) + r"(\{.*\}) -->", b)
+        if m:
+            return issue, json.loads(m.group(1))
+    return issue, None
+
+
+def _post(repo, issue, title, body, marker, gh):
+    """Comment on the story's issue, or open it. Returns the issue number."""
     if len(body) > BODY_MAX:
         body = body[:BODY_MAX] + "\n\n_Cut short: GitHub's size limit. The full digest is in `news/digests/`._"
-    if thread:
-        gh("issue", "comment", str(thread["issue"]), "-R", repo, "--body-file", "-", stdin=body)
-        return thread["issue"]
+    body += f"\n\n{marker}"
+    if issue:
+        gh("issue", "comment", str(issue), "-R", repo, "--body-file", "-", stdin=body)
+        return issue
     url = gh("issue", "create", "-R", repo, "-t", title, "--body-file", "-", stdin=body)
     return int(url.rstrip("/").rsplit("/", 1)[-1])
 
@@ -94,8 +140,8 @@ def deliver(conn, stories, sources, repo, gh=gh, now=None, dry_run=False):
     """Post each story's changes. Returns [(story id, "changes" | "ask", issue number)]."""
     now = now or nf.utcnow()
     items = nf.load_items(conn, sources)
-    posted = []
-    for story in stories:
+
+    def one(story):
         sid = story["id"]
         thread = conn.execute("SELECT * FROM threads WHERE story = ?", (sid,)).fetchone()
         old = {r["key"]: r["status"] for r in conn.execute("SELECT * FROM delivered WHERE story = ?", (sid,))}
@@ -110,22 +156,31 @@ def deliver(conn, stories, sources, repo, gh=gh, now=None, dry_run=False):
             changed_at = thread["changed_at"] if thread else f"{story.get('since', now[:10])}T00:00:00Z"
             last = (thread["asked_at"] if thread else None) or changed_at
             if datetime.fromisoformat(now) - datetime.fromisoformat(last) < timedelta(days=STALE_DAYS):
-                continue
+                return None
             kind, asked_at = "ask", now
             body = (f"No change in this story since {changed_at[:10]}. Stop tracking it?\n\n"
                     f"Close this issue to stop. Leave it open to keep going; I'll ask again in {STALE_DAYS} days.")
         if dry_run:
             print(f"--- {sid}: {kind}\n{body}\n")
-            posted.append((sid, kind, thread["issue"] if thread else None))
-            continue
-        issue = _post(repo, thread, f"News: {story['title']}", body, gh)
-        # Recorded only once the post went out, so a failed one is retried.
-        conn.execute("DELETE FROM delivered WHERE story = ?", (sid,))
-        conn.executemany("INSERT INTO delivered VALUES (?, ?, ?)", [(sid, k, v) for k, v in new.items()])
-        conn.execute("INSERT OR REPLACE INTO threads VALUES (?, ?, 'OPEN', ?, ?)", (sid, issue, changed_at, asked_at))
-        conn.commit()
-        posted.append((sid, kind, issue))
-    return posted
+            return sid, kind, thread["issue"] if thread else None
+
+        def record(issue, state):
+            with conn:
+                conn.execute("DELETE FROM delivered WHERE story = ?", (sid,))
+                conn.executemany("INSERT INTO delivered VALUES (?, ?, ?)", [(sid, k, v) for k, v in state.items()])
+                conn.execute("INSERT OR REPLACE INTO threads VALUES (?, ?, 'OPEN', ?, ?)",
+                             (sid, issue, changed_at, asked_at))
+
+        issue, went_out = _unrecorded(repo, sid, kind, thread, gh)
+        if went_out is not None:
+            record(issue, went_out)
+            return one(story) or (sid, kind, issue)  # whatever moved after that post
+        marker = f"{_marker(sid, kind, thread)}{json.dumps(new)} -->"
+        issue = _post(repo, issue, f"News: {story['title']}", body, marker, gh)
+        record(issue, new)  # only once the post went out, so a failed one is retried
+        return sid, kind, issue
+
+    return [p for p in _each(stories, "id", one) if p]
 
 
 def main(argv=None):

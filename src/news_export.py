@@ -4,7 +4,7 @@ The database itself is not committed (git would keep a copy of every version).
 `fetch_log` is left out: each digest already shows its run's results.
 
 Usage:
-    python src/news_export.py export [--db PATH] [--dir DIR]
+    python src/news_export.py export [--db PATH] [--dir DIR] [--force]  # --force: rows were removed on purpose
     python src/news_export.py restore [--db PATH] [--dir DIR]   # into an empty database
 """
 
@@ -24,15 +24,27 @@ def _read(path):
     return [json.loads(ln) for ln in path.read_text().split("\n") if ln] if path.exists() else []
 
 
-def export(conn, dest):
-    """Write every table. Refuses to replace a backup that holds items the database lacks."""
+class RowsLost(RuntimeError):
+    pass
+
+
+def check_nothing_lost(conn, dest):
+    """Raise if the backup holds items or story issues the database lacks."""
+    for table, key in (("items", "text_hash"), ("threads", "story")):
+        have = {r[0] for r in conn.execute(f"SELECT {key} FROM {table}")}
+        lost = [r for r in _read(Path(dest) / f"{table}.jsonl") if r[key] not in have]
+        if lost:
+            raise RowsLost(f"the backup in {dest} holds {len(lost)} {table} this database lacks; "
+                           "restore it first (news_export.py restore), or run news_export.py export --force "
+                           "if they were removed on purpose")
+
+
+def export(conn, dest, force=False):
+    """Write every table. Refuses to replace a backup that holds rows the database lacks, unless forced."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    have = {r[0] for r in conn.execute("SELECT text_hash FROM items")}
-    lost = [r for r in _read(dest / "items.jsonl") if r["text_hash"] not in have]
-    if lost:
-        raise RuntimeError(f"the backup in {dest} holds {len(lost)} items this database lacks; "
-                           "restore it first (news_export.py restore)")
+    if not force:
+        check_nothing_lost(conn, dest)
     counts = {}
     for t in TABLES:
         rows = [dict(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY rowid")]
@@ -64,8 +76,10 @@ def main(argv=None):
     ap.add_argument("cmd", choices=["export", "restore"])
     ap.add_argument("--db", default=nf.DEFAULT_DB)
     ap.add_argument("--dir", default=DEFAULT_DIR)
+    ap.add_argument("--force", action="store_true", help="export: replace the backup even if it holds more")
     args = ap.parse_args(argv)
-    print(json.dumps({"export": export, "restore": restore}[args.cmd](nf.connect(args.db), args.dir)))
+    conn = nf.connect(args.db)
+    print(json.dumps(export(conn, args.dir, args.force) if args.cmd == "export" else restore(conn, args.dir)))
     return 0
 
 
