@@ -24,15 +24,21 @@ def _read(path):
     return [json.loads(ln) for ln in path.read_text().split("\n") if ln] if path.exists() else []
 
 
+def check_nothing_lost(conn, dest):
+    """Raise if the backup holds items or story issues the database lacks."""
+    for table, key in (("items", "text_hash"), ("threads", "story")):
+        have = {r[0] for r in conn.execute(f"SELECT {key} FROM {table}")}
+        lost = [r for r in _read(Path(dest) / f"{table}.jsonl") if r[key] not in have]
+        if lost:
+            raise RuntimeError(f"the backup in {dest} holds {len(lost)} {table} this database lacks; "
+                               "restore it first (news_export.py restore)")
+
+
 def export(conn, dest):
-    """Write every table. Refuses to replace a backup that holds items the database lacks."""
+    """Write every table. Refuses to replace a backup that holds rows the database lacks."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    have = {r[0] for r in conn.execute("SELECT text_hash FROM items")}
-    lost = [r for r in _read(dest / "items.jsonl") if r["text_hash"] not in have]
-    if lost:
-        raise RuntimeError(f"the backup in {dest} holds {len(lost)} items this database lacks; "
-                           "restore it first (news_export.py restore)")
+    check_nothing_lost(conn, dest)
     counts = {}
     for t in TABLES:
         rows = [dict(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY rowid")]

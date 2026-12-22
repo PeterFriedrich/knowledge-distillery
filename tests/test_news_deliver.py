@@ -17,17 +17,26 @@ SID = STORY["id"]
 
 
 class FakeGh:
-    def __init__(self, private=True, state="OPEN", fail=()):
+    """`lose` names commands that reach GitHub but whose reply is lost; `gone` is a deleted issue."""
+
+    def __init__(self, private=True, state="OPEN", fail=(), lose=(), gone=None):
         self.private, self.state, self.fail, self.calls = private, state, fail, []
+        self.lose, self.gone = lose, gone
 
     def __call__(self, *args, stdin=None):
         cmd = " ".join(args[:2])
         if cmd in self.fail:
             raise RuntimeError(f"gh {cmd}: boom")
+        if self.gone and str(self.gone) in args:
+            raise RuntimeError(f"gh {cmd}: not found")
         self.calls.append((cmd, args, stdin))
+        if cmd in self.lose:
+            raise RuntimeError(f"gh {cmd}: timed out")
+        bodies = [b for c, a, b in self.calls if c == "issue comment" or c == "issue create"]
         return {"repo view": json.dumps({"isPrivate": self.private}),
-                "issue view": json.dumps({"state": self.state}),
-                "issue list": json.dumps([{"number": 9, "title": t} for t in self.open_titles()]),
+                "issue view": json.dumps({"state": self.state, "body": (bodies or [""])[0],
+                                          "comments": [{"body": b} for b in bodies[1:]]}),
+                "issue list": json.dumps([{"number": 7, "title": t} for t in self.open_titles()]),
                 "issue create": "https://github.com/o/r/issues/7", "issue comment": ""}[cmd]
 
     def open_titles(self):
@@ -128,8 +137,69 @@ def test_nothing_is_posted_to_a_public_repo():
 
 def test_a_long_body_is_cut_below_githubs_limit():
     gh = FakeGh()
-    nv._post("o/r", None, "t", "x" * 70000, gh)
-    assert len(gh.posts()[0][1]) < 65536 and "Cut short" in gh.posts()[0][1]
+    nv._post("o/r", None, "t", "x" * 70000, "<!-- m -->", gh)
+    body = gh.posts()[0][1]
+    assert len(body) < 65536 and "Cut short" in body and body.endswith("<!-- m -->")
+
+
+@pytest.mark.parametrize("cmd", ["issue create", "issue comment"])
+def test_a_post_whose_reply_was_lost_is_not_posted_again(tmp_path, cmd):
+    conn, gh = _db(tmp_path, _items("gov-dec14")), FakeGh()
+    if cmd == "issue comment":
+        _deliver(conn, gh)
+        _add(conn, _items("gov-dec16"))
+    gh.lose = (cmd,)
+    with pytest.raises(RuntimeError, match="timed out"):
+        _deliver(conn, gh)
+    gh.lose, n = (), len(gh.posts())
+    assert _deliver(conn, gh) == [(SID, "changes", 7)]
+    assert len(gh.posts()) == n
+    assert _deliver(conn, gh) == []
+
+
+def test_a_change_that_comes_back_is_posted_again():
+    """The marker must stop a retry only: the same statuses reached later are a new post."""
+    a = {"changed_at": "2026-12-20T00:00:00Z", "asked_at": None}
+    b = {**a, "changed_at": "2026-12-21T00:00:00Z"}
+    assert nv._marker(SID, "changes", a, {"f": "X"}) == nv._marker(SID, "changes", a, {"f": "X"})
+    assert nv._marker(SID, "changes", a, {"f": "X"}) != nv._marker(SID, "changes", b, {"f": "X"})
+    assert nv._marker(SID, "ask", a, {}) != nv._marker(SID, "ask", {**a, "asked_at": NOW}, {})
+
+
+def test_one_storys_missing_issue_does_not_stop_the_others(tmp_path):
+    conn = _db(tmp_path, _items("gov-dec14"))
+    conn.execute("INSERT INTO threads VALUES ('a-first', 5, 'OPEN', ?, NULL)", (NOW,))
+    conn.execute("INSERT INTO threads VALUES (?, 7, 'OPEN', ?, NULL)", (SID, NOW))
+    gh = FakeGh(state="CLOSED", gone=5)
+    with pytest.raises(RuntimeError, match="a-first.*not found"):
+        nv.sync_threads(conn, "o/r", gh)
+    assert conn.execute("SELECT state FROM threads WHERE story = ?", (SID,)).fetchone()[0] == "CLOSED"
+    with pytest.raises(RuntimeError, match="a-first.*not found"):
+        nv.deliver(conn, [{**STORY, "id": "a-first"}, STORY], SOURCES, "o/r", gh, now=NOW)
+    assert conn.execute("SELECT COUNT(*) FROM delivered WHERE story = ?", (SID,)).fetchone()[0]
+
+
+def test_reopening_restarts_the_30_quiet_days(tmp_path):
+    conn, gh = _db(tmp_path, _items("gov-dec14")), FakeGh()
+    _deliver(conn, gh)
+    nv.sync_threads(conn, "o/r", FakeGh(state="CLOSED"), now="2026-12-23T12:00:00Z")
+    nv.sync_threads(conn, "o/r", FakeGh(), now="2027-02-06T12:00:00Z")
+    nv.sync_threads(conn, "o/r", FakeGh(), now="2027-02-07T12:00:00Z")  # still open: the clock doesn't move
+    assert _deliver(conn, gh, now="2027-02-07T12:00:00Z") == []
+    assert _deliver(conn, gh, now="2027-03-08T12:00:00Z") == [(SID, "ask", 7)]
+
+
+def test_a_firm_statement_is_cited_over_the_same_sources_hedged_one(tmp_path):
+    def item(day, verb):
+        return {"url": f"https://www.alberta.ca/r{day}", "source_id": "alberta-news",
+                "stated_at": f"2026-12-{day}T00:00:00Z",
+                "text": f"Alberta government cyber breach update.\nThe data {verb} include social insurance numbers."}
+    conn, gh = _db(tmp_path, [item(17, "may")]), FakeGh()
+    _deliver(conn, gh)
+    _add(conn, [item(20, "does")])
+    _deliver(conn, gh)
+    line = next(ln for ln in gh.posts()[-1][1].splitlines() if "CONFIRMED (may include) → CONFIRMED" in ln)
+    assert "/r20)" in line and "/r17)" not in line
 
 
 def test_the_backup_restores_every_table(tmp_path):
@@ -157,19 +227,19 @@ def test_an_emptied_database_does_not_overwrite_the_backup(tmp_path):
 
 
 class NoNet:
-    """A Fetcher whose every request fails or, with ok=True, answers with an empty page."""
+    """A Fetcher whose every request fails or, with ok=True, answers with a plain page."""
 
     def __init__(self, ok):
         self.ok, self.log = ok, None
 
     def get(self, url, sid):
         self.log("ok" if self.ok else "error", url, "")
-        return "" if self.ok else None
+        return "<p>Hello.</p>" if self.ok else None
 
 
-def _run(tmp_path, gh, ok=True, push=lambda: None):
+def _run(tmp_path, gh, ok=True, push=lambda: None, stories=nf.DEFAULT_STORIES):
     _db(tmp_path, _items("gov-dec14")).close()
-    return nr.run("o/r", tmp_path / "news.db", gh, push, NoNet(ok), tmp_path / "digests", tmp_path / "export")
+    return nr.run("o/r", tmp_path / "news.db", gh, push, NoNet(ok), tmp_path / "digests", tmp_path / "export", stories)
 
 
 def test_a_full_run_posts_backs_up_and_reports_no_failure(tmp_path):
@@ -197,6 +267,50 @@ def test_a_run_with_far_fewer_working_sources_than_the_last_fails(tmp_path):
         nr.check_fetch(conn, "2026-12-22T00:00:00Z")
 
 
+def test_a_source_whose_page_held_nothing_usable_is_not_counted_as_working(tmp_path):
+    conn = nf.connect(tmp_path / "news.db")
+    rows = [("good", "u", "ok"), ("good", "u", "entries"), ("good", "u/article", "ok"), ("good", "u/article", "empty-text"),
+            ("blank", "u", "empty"), ("moved", "u", "ok"), ("moved", "u", "no-entries"),
+            ("broken", "u", "ok"), ("broken", "u", "parse-error"), ("shell", "u", "ok"), ("shell", "u", "empty-text")]
+    conn.executemany("INSERT INTO fetch_log VALUES (?, ?, ?, ?, '')", [(NOW, *r) for r in rows])
+    assert nr.check_fetch(conn, NOW) == 1
+
+
+def test_an_empty_body_and_an_index_with_no_links_are_logged_as_such(monkeypatch):
+    log = []
+    f = nf.Fetcher({"user_agent": "t/1", "delay_s": 0}, lambda result, url, detail: log.append(result))
+    body = {"https://x.org/robots.txt": "", "https://x.org/blank": " \n", "https://x.org/index": "<p>Are you a robot?</p>"}
+    monkeypatch.setattr(f, "_raw", body.get)
+    assert f.get("https://x.org/blank", "s") is None
+    src = {"id": "s", "fetch": "html_index", "url": "https://x.org/index", "link_pattern": "/news/"}
+    assert list(nf.fetch_source(src, f, [STORY])) == []
+    assert log == ["empty", "ok", "no-entries"]
+
+
+def test_a_broken_story_file_is_reported_and_still_backs_up(tmp_path):
+    (tmp_path / "stories").mkdir()
+    (tmp_path / "stories/x.toml").write_text("id = ")
+    gh, pushed = FakeGh(), []
+    assert _run(tmp_path, gh, push=lambda: pushed.append(1), stories=tmp_path / "stories") == 1
+    assert "load stories: TOMLDecodeError" in gh.posts()[-1][1]
+    assert pushed and (tmp_path / "export/items.jsonl").exists()
+
+
+def test_a_lost_database_stops_the_run_before_it_posts(tmp_path):
+    """Empty, or holding the items but not the story issues: either would open every issue again."""
+    full = _db(tmp_path, _items("gov-dec14"))
+    _deliver(full, FakeGh())
+    nx.export(full, tmp_path / "export")
+    for name, items in (("fresh.db", []), ("no-threads.db", _items("gov-dec14"))):
+        conn = nf.connect(tmp_path / name)
+        _add(conn, items)
+        gh, pushed = FakeGh(), []
+        assert nr.run("o/r", tmp_path / name, gh, lambda: pushed.append(1), NoNet(True),
+                      tmp_path / "digests", tmp_path / "export") == 1
+        assert gh.open_titles() == [nr.FAIL_TITLE] and "restore it first" in gh.posts()[0][1]
+        assert not pushed and not conn.execute("SELECT 1 FROM fetch_log").fetchone()
+
+
 def test_a_posting_error_still_backs_up_and_commits(tmp_path):
     pushed = []
     gh = FakeGh(fail=("repo view",))
@@ -205,9 +319,13 @@ def test_a_posting_error_still_backs_up_and_commits(tmp_path):
     assert "post: RuntimeError" in gh.posts()[-1][1]
 
 
-def test_the_commit_takes_only_digests_and_backup_and_survives_a_newer_remote(tmp_path, monkeypatch):
-    def sh(cwd, *a):
-        return subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout
+def sh(cwd, *a):
+    return subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+@pytest.fixture
+def clones(tmp_path, monkeypatch):
+    """The box's clone of the data repo, and another clone that pushed after it."""
     for k in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{k}_NAME", "t")
         monkeypatch.setenv(f"GIT_{k}_EMAIL", "t@example.com")
@@ -227,6 +345,32 @@ def test_the_commit_takes_only_digests_and_backup_and_survives_a_newer_remote(tm
         (box / p).parent.mkdir(parents=True, exist_ok=True)
         (box / p).write_text("y")
     monkeypatch.setattr(nr, "DATA_REPO", box)
+    return box, other
+
+
+def test_nothing_is_committed_to_another_sessions_branch(clones):
+    box, _ = clones
+    sh(box, "switch", "-qc", "feature")
+    before = sh(box, "rev-parse", "HEAD")
+    with pytest.raises(RuntimeError, match="is on feature, not main"):
+        nr.commit_and_push()
+    assert sh(box, "rev-parse", "HEAD") == before
+
+
+def test_a_conflicting_remote_leaves_the_clone_on_its_branch_with_a_clean_backup(clones):
+    box, other = clones
+    (other / "news/export").mkdir(parents=True)
+    (other / "news/export/items.jsonl").write_text("theirs")
+    sh(other, "add", "news")
+    sh(other, "commit", "-qm", "c")
+    sh(other, "push", "-q")
+    with pytest.raises(RuntimeError, match="git pull"):
+        nr.commit_and_push()
+    assert sh(box, "rev-parse", "--abbrev-ref", "HEAD").strip() == "main"
+    assert (box / "news/export/items.jsonl").read_text() == "y"
+
+
+def test_the_commit_takes_only_digests_and_backup_and_survives_a_newer_remote(tmp_path, clones):
     nr.commit_and_push()
     nr.commit_and_push()  # nothing new: no commit, no error
     files = sh(tmp_path / "origin.git", "ls-tree", "-r", "--name-only", "main").split()

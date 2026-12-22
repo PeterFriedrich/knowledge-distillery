@@ -218,6 +218,9 @@ class Fetcher:
         except Exception as e:
             self.log("error", url, f"{type(e).__name__}: {e}")
             return None
+        if not body.strip():
+            self.log("empty", url, "")
+            return None
         self.log("ok", url, f"{len(body)} chars")
         return body
 
@@ -350,7 +353,8 @@ def fetch_source(src, fetcher, stories, known=frozenset()):
                                     "link": urljoin(src["url"], html.unescape(m.group(1))),
                                     "summary": "", "published": when, "basis": "index"})
         kept = [e for e in entries if _wanted(stories, f"{e['title']}\n{e['summary']}", src.get("tier"))]
-        fetcher.log("entries", src["url"], f"{len(entries)} entries, {len(kept)} match a story")
+        fetcher.log("entries" if entries else "no-entries", src["url"],
+                    f"{len(entries)} entries, {len(kept)} match a story")
         seen = set()
         for e in kept:
             if not e["link"] or e["link"] in seen or e["link"] in known:
