@@ -140,9 +140,16 @@ Restore first (`news_export.py restore`).
   statuses it reported, so a retry recognises a post that did go out but whose
   reply was lost, and posts only what changed since. One story's error
   doesn't stop the others. It refuses to post to a repo that isn't private.
-- **GitHub sends no email for your own activity unless the account setting
-  "Include your own updates" is on**, and these issues are created as the
-  owner. Not yet confirmed that the emails arrive; the first real run shows it.
+- **Email comes from a bot comment.** GitHub sends no email for your own
+  activity, and these posts are made as the owner. The account setting that
+  changes this ("your own updates") covers every repo, so it stays off.
+  Instead `.github/workflows/news-notify.yml` in the data repo answers each
+  post, question or run failure with a short `github-actions[bot]` comment that
+  mentions the owner, lists what changed and links the post. The owner
+  confirmed that email on 2026-12-23. It recognises posts by text that
+  `news_deliver.py` and `news_run.py` write, so changing that text means
+  changing the workflow too. Not caught: if the workflow itself fails, nothing
+  here reports it.
 - **Failures:** any error, no source answering, or fewer than half of the last
   run's sources answering goes to one open "News run failed" issue, and the
   exit code is 1. A source whose page was empty, unparseable or listed no
@@ -161,9 +168,11 @@ Restore first (`news_export.py restore`).
   days. After 30 days without
   a change the issue asks whether to close it, and asks again every 30 days.
   Nothing closes itself.
-- **Scheduling.** Wait until it works by hand, then ask `server` for a daily
-  timer: run `news_run.py` under `stamp.sh` without `|| gh issue create`, since
-  it files its own failure issue.
+- **Scheduling.** Daily at 13:00 UTC as the cron job `news-run`, under
+  `stamp.sh`, without `|| gh issue create`, since it files its own failure
+  issue (`server` prepared it 2026-12-23; the owner installs it). It runs
+  whatever the main clone has checked out, uncommitted edits included, so leave
+  that clone on an up-to-date master when you stop work.
 
 ## Later PRs
 

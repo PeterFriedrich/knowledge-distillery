@@ -291,6 +291,21 @@ def test_a_run_no_source_answered_files_one_failure_issue_then_comments(tmp_path
     assert "0 sources answered" in gh.posts()[-1][1] and gh.posts()[-1][0] == "issue comment"
 
 
+def test_every_post_carries_the_text_the_email_workflow_looks_for(tmp_path):
+    """The strings are copied from .github/workflows/news-notify.yml in the data repo; a post without them emails nobody."""
+    conn, gh = _db(tmp_path, _items("gov-dec14")), FakeGh()
+    _deliver(conn, gh)
+    _add(conn, _items("gov-dec16"))
+    _deliver(conn, gh)
+    _deliver(conn, gh, now="2027-06-01T00:00:00Z")  # the "stop tracking it?" question
+    bodies = [b for _, b in gh.posts()]
+    assert len(bodies) == 3 and all("<!-- news " in b for b in bodies)
+    assert all("\n### What changed" in b for b in bodies[:2])
+    failed = FakeGh()
+    nr.report_failure("o/r", ["fetch: boom"], failed)
+    assert "`src/news_run.py` on the Oracle box" in failed.posts()[0][1]
+
+
 def test_a_run_with_far_fewer_working_sources_than_the_last_fails(tmp_path):
     conn = nf.connect(tmp_path / "news.db")
     for at, n in (("2026-12-21T00:00:00Z", 8), ("2026-12-22T00:00:00Z", 3)):
