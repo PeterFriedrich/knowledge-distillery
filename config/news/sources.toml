@@ -46,7 +46,7 @@ url = "https://www.alberta.ca/cybersecurity-incident"
 
 [[source]]
 id = "glubish-x"
-name = "Nate Glubish on X"
+name = "Nate Glubish (X post or statement)"
 tier = "A"
 domains = ["x.com/nate_glubish", "twitter.com/nate_glubish"]
 fetch = "manual"

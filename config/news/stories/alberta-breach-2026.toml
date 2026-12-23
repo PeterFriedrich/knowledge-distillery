@@ -37,7 +37,7 @@ match = [["\\b52[0-9] ?gb\\b", "\\b500 ?gb\\b", "\\b5[0-9]{2} gigabytes"]]
 [[fact]]
 id = "claim-azure-storage"
 text = "415 GB came from 26 Azure storage accounts."
-match = [["\\bazure\\b"], ["\\b26 (azure |storage )?accounts", "\\b415 ?gb"]]
+match = [["\\bazure\\b"], ["\\b26 (azure |storage )*accounts", "\\b415 ?(gb\\b|gigabytes)"]]
 
 [[fact]]
 id = "claim-github-backup"

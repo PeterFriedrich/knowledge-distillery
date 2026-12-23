@@ -8,6 +8,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -150,6 +152,11 @@ def test_the_keyword_matcher_agrees_with_the_hand_labels():
 def test_an_excluded_sentence_does_not_match():
     text = "Alberta cyber breach: the government will not ask for your social insurance number."
     assert "cat-sin" not in nl.match_facts(STORY, text)
+
+
+@pytest.mark.parametrize("claim", ["26 Azure storage accounts", "415 gigabytes from Azure"])
+def test_the_storage_claim_matches_as_news_sites_word_it(claim):
+    assert "claim-azure-storage" in nl.match_facts(STORY, f"Azur says it took {claim} from Alberta.")
 
 
 def test_a_relevant_item_that_matches_no_fact_is_listed_not_dropped():
