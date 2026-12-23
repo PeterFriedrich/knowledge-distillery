@@ -23,3 +23,4 @@ unsent as a sub-item of a closed parent and go invisible. Status must be one of
 
 | Date found | Source / dataset | Defect | Evidence | What it breaks here | Status |
 |------------|------------------|--------|----------|---------------------|--------|
+| 2026-12-23 | Nova Scotia government news RSS, `https://novascotia.ca/news/rss/rss.asp` | Answers HTTP 200 with an XML declaration and nothing else (25 bytes) | `fetch_log` in `news.db`: `parse-error` on 2026-12-23T03:22:32Z; same 25 bytes by hand at 22:40Z | Nothing now: the news module reads the index page `https://news.novascotia.ca/` instead | NOT SENT |

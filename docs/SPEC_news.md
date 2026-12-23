@@ -58,8 +58,10 @@ sources are re-read. Entries are kept by headline: a Tier A headline passes on o
 `follow` words, any other must pass the whole `relevant` test.
 
 **Manual on purpose:** the minister's X posts (X can't be polled without a paid API),
-National Observer (its robots.txt blocks named AI and media-monitoring bots;
-we treat that as a no even though a generic agent is let in), CTV (no feed
+National Observer and Canadian Press (their robots.txt files block AI bots by
+name, National Observer's media-monitoring bots too; we treat that as a no even
+though a generic agent is let in; Canadian Press copy still arrives through
+outlets that carry it, such as CityNews Edmonton), CTV (no feed
 found), ransomlook (no API found), breachsense (rendered by JavaScript). Google
 News RSS is not used: its robots.txt disallows `/rss`. No Tor and no leak
 sites, ever.

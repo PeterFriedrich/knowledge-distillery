@@ -73,8 +73,10 @@ id = "novascotia-news"
 name = "Nova Scotia government news"
 tier = "A"
 domains = ["novascotia.ca"]
-fetch = "feed"
-url = "https://novascotia.ca/news/rss/rss.asp"
+# Its RSS (novascotia.ca/news/rss/rss.asp) answers with no entries; docs/DATA_ISSUES.md.
+fetch = "html_index"
+url = "https://news.novascotia.ca/"
+link_pattern = "/en/20\\d\\d/\\d\\d/\\d\\d/"
 
 # --- Tier B: reliable reporting ---
 
@@ -87,8 +89,8 @@ domains = ["thecanadianpressnews.ca"]
 # own stories fall through to Tier D. Identical copies collapse into one item.
 syndicators = ["thealbertan.com", "ca.yahoo.com", "ca.news.yahoo.com"]
 syndication_credit = "the canadian press"
-fetch = "feed"
-url = "https://www.thecanadianpressnews.ca/search/?f=rss"
+fetch = "manual"
+note = "robots.txt blocks AI bots by name (ClaudeBot, anthropic-ai, Claude-User); its copy arrives through outlets that carry it, such as CityNews and BNN."
 
 [[source]]
 id = "cbc"
@@ -121,6 +123,16 @@ tier = "B"
 domains = ["globalnews.ca"]
 fetch = "feed"
 url = "https://globalnews.ca/edmonton/feed/"
+
+[[source]]
+id = "citynews-edmonton"
+name = "CityNews Edmonton"
+tier = "B"
+domains = ["edmonton.citynews.ca"]
+fetch = "feed"
+# A site search, because the main feed's 10 entries cover only a few hours.
+# It is worded for the Alberta breach; a new story needs its own search.
+url = "https://edmonton.citynews.ca/?s=alberta+cyberattack&feed=rss2"
 
 [[source]]
 id = "bnn"
