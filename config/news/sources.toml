@@ -90,23 +90,24 @@ domains = ["thecanadianpressnews.ca"]
 syndicators = ["thealbertan.com", "ca.yahoo.com", "ca.news.yahoo.com"]
 syndication_credit = "the canadian press"
 fetch = "manual"
-note = "robots.txt blocks AI bots by name (ClaudeBot, anthropic-ai, Claude-User); its copy arrives through outlets that carry it, such as CityNews and BNN."
+note = "robots.txt blocks AI bots by name (ClaudeBot, anthropic-ai, Claude-User); its copy arrives through outlets that carry it, such as CityNews."
 
 [[source]]
 id = "cbc"
 name = "CBC News"
 tier = "B"
 domains = ["cbc.ca"]
-fetch = "feed"
-url = "https://www.cbc.ca/webfeed/rss/rss-canada-edmonton"
+fetch = "manual"
+note = "robots.txt blocks AI bots by name (anthropic-ai, Claude-Web, GPTBot); read it yourself and paste."
 
 [[source]]
 id = "cbc-canada"
 name = "CBC News (Canada)"
 tier = "B"
 domains = []
-fetch = "feed"
-url = "https://www.cbc.ca/webfeed/rss/rss-canada"
+# Kept so stored items still have a source.
+fetch = "manual"
+note = "robots.txt blocks AI bots by name (anthropic-ai, Claude-Web, GPTBot); read it yourself and paste."
 
 [[source]]
 id = "ctv"
@@ -114,7 +115,7 @@ name = "CTV News"
 tier = "B"
 domains = ["ctvnews.ca"]
 fetch = "manual"
-note = "No working RSS found 2026-12-18 (old feed URL 404s)."
+note = "No working RSS found 2026-12-18 (old feed URL 404s); robots.txt also blocks AI bots by name."
 
 [[source]]
 id = "global"
@@ -139,8 +140,8 @@ id = "bnn"
 name = "BNN Bloomberg"
 tier = "B"
 domains = ["bnnbloomberg.ca"]
-fetch = "feed"
-url = "https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/"
+fetch = "manual"
+note = "robots.txt blocks AI bots by name (anthropic-ai, Claude-Web, GPTBot); read it yourself and paste."
 
 [[source]]
 id = "national-observer"
