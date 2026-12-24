@@ -56,20 +56,56 @@ def answers(question, facts):
     return [facts[a] for a in question.get("answered_by", []) if facts[a]["status"] in ("CONFIRMED", "REPORTED")]
 
 
-def render(story, ledger, since=None, now=None, changes=None):
-    """One story's digest. `changes` replaces the time-based list of what changed."""
+def current_state(story, ledger):
+    state = {fid: _status(f) for fid, f in ledger["facts"].items()}
+    state |= {f"q:{q['id']}": "answered" if answers(q, ledger["facts"]) else "open"
+              for q in story.get("question", [])}
+    return state
+
+
+def change_lines(story, ledger, old):
+    """What differs between `old` (a current_state) and now."""
+    new, facts, lines = current_state(story, ledger), ledger["facts"], []
+    by = {c["fact"]: c for c in ledger["contradictions"]}
+    for fid, f in facts.items():
+        was = old.get(fid, "UNKNOWN")
+        if new[fid] == was:
+            continue
+        line = f"- **{f['text']}** {was} → {new[fid]}"
+        if f["status"] == "CONTRADICTED" and fid in by:
+            c = by[fid]
+            line += f" by \"{facts[c['by_fact']]['text']}\" — {_cite(c['source_name'], c['url'], c['at'])}"
+        elif f["evidence"]:
+            line += f" — {_sources(f)}"
+        lines.append(line)
+    for q in story.get("question", []):
+        key = f"q:{q['id']}"
+        if new[key] != old.get(key, "open"):
+            said = "; ".join(a["text"] for a in answers(q, facts))
+            lines.append(f"- Question answered: **{q['text']}** {said}" if said
+                         else f"- Question open again: **{q['text']}**")
+    return lines
+
+
+def state_at(story, items, since):
+    """The state on the evidence held at `since`. An article first seen later can be dated before a
+    stronger one already held, so the ledger's history alone would show steps that weren't news."""
+    held = [i for i in items if not _after(nl._seen(i), since)] if since else []
+    return current_state(story, nl.replay(story, held))
+
+
+def render(story, ledger, old, since=None, now=None):
+    """One story's digest. `old` is the state (current_state) the changes are counted from."""
     facts = ledger["facts"]
     text_of = {fid: f["text"] for fid, f in facts.items()}
     md = [f"## {story['title']}", "", f"_Digest {now or nf.utcnow()}; changes since {since or 'the start'}._", ""]
 
     md.append(f"### What changed since {since or 'the start'}")
-    md += changes or [f"- **{text_of[h['fact']]}** {h['from']} → {h['to']}"
-           f"{' (' + h['reason'] + ')' if h['reason'] else ''} — {_cite(h['source_name'], h['url'], h['at'])} ({h['tier']})"
-           for h in ledger["history"] if _after(h["seen_at"], since)] or ["- Nothing new."]
+    md += change_lines(story, ledger, old) or ["- Nothing new."]
     md.append("")
 
     md.append("### Contradictions")
-    new = [c for c in ledger["contradictions"] if _after(c["seen_at"], since)]
+    new = [c for c in ledger["contradictions"] if old.get(c["fact"]) != "CONTRADICTED"]
     md += [f"- {'**NEW** ' if c in new else ''}\"{text_of[c['fact']]}\" is contradicted by "
            f"\"{text_of[c['by_fact']]}\" — {_cite(c['source_name'], c['url'], c['at'])}"
            for c in ledger["contradictions"]] or ["- None."]
@@ -138,7 +174,7 @@ def main(argv=None):
     for story in stories:
         since = args.since or conn.execute("SELECT MAX(run_at) FROM runs WHERE story = ?",
                                            (story["id"],)).fetchone()[0]
-        parts.append(render(story, nl.replay(story, items), since=since, now=now))
+        parts.append(render(story, nl.replay(story, items), state_at(story, items, since), since=since, now=now))
     if fetch_rows:
         parts += ["## Sources, last fetch run", "", "| Source | Result | URL | Detail |", "|---|---|---|---|"]
         parts += [f"| {r['source_id']} | {r['result']} | {r['url']} | {r['detail']} |" for r in fetch_rows]
