@@ -247,6 +247,16 @@ def html_to_text(page):
     return "\n".join(ln for ln in lines if ln)
 
 
+def article_text(src, page):
+    """The page's text; for a source with `article` (its article's opening tag), only that element's.
+    None if the page has no such element: what else is on it (reader comments, other stories'
+    headlines) is not the source's reporting on this link."""
+    if "article" not in src:
+        return html_to_text(page)
+    m = re.search(rf"(?is){re.escape(src['article'])}\b[^>]*>.*?</article>", page)
+    return html_to_text(m.group(0)) if m else None
+
+
 def page_title(page):
     m = re.search(r"(?is)<title[^>]*>(.*?)</title>", page)
     return html.unescape(" ".join(m.group(1).split())) if m else ""
@@ -361,9 +371,12 @@ def fetch_source(src, fetcher, stories, known=frozenset()):
                 continue
             seen.add(e["link"])
             page = fetcher.get(e["link"], src["id"])
-            if page:
+            text = article_text(src, page) if page else None
+            if page and text is None:
+                fetcher.log("no-article", e["link"], "kept the feed's title and summary only")
+            if text is not None:
                 when, basis = (e["published"], e.get("basis", "feed")) if e["published"] else page_date(page)
-                yield {"url": e["link"], "title": e["title"] or page_title(page), "text": html_to_text(page),
+                yield {"url": e["link"], "title": e["title"] or page_title(page), "text": text,
                        "stated_at": when, "stated_at_basis": basis, "via": kind}
             else:
                 yield {"url": e["link"], "title": e["title"], "text": e["summary"] or e["title"],

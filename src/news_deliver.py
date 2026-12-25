@@ -72,36 +72,6 @@ def sync_threads(conn, repo, gh=gh, now=None):
     _each(conn.execute("SELECT story, issue, state FROM threads").fetchall(), "story", sync)
 
 
-def current_state(story, ledger):
-    state = {fid: nd._status(f) for fid, f in ledger["facts"].items()}
-    state |= {f"q:{q['id']}": "answered" if nd.answers(q, ledger["facts"]) else "open"
-              for q in story.get("question", [])}
-    return state
-
-
-def change_lines(story, ledger, old, new):
-    facts, lines = ledger["facts"], []
-    by = {c["fact"]: c for c in ledger["contradictions"]}
-    for fid, f in facts.items():
-        was = old.get(fid, "UNKNOWN")
-        if new[fid] == was:
-            continue
-        line = f"- **{f['text']}** {was} → {new[fid]}"
-        if f["status"] == "CONTRADICTED" and fid in by:
-            c = by[fid]
-            line += f" by \"{facts[c['by_fact']]['text']}\" — {nd._cite(c['source_name'], c['url'], c['at'])}"
-        elif f["evidence"]:
-            line += f" — {nd._sources(f)}"
-        lines.append(line)
-    for q in story.get("question", []):
-        key = f"q:{q['id']}"
-        if new[key] != old.get(key, "open"):
-            said = "; ".join(a["text"] for a in nd.answers(q, facts))
-            lines.append(f"- Question answered: **{q['text']}** {said}" if said
-                         else f"- Question open again: **{q['text']}**")
-    return lines
-
-
 def _marker(sid, kind, thread):
     """Start of a post's marker. The thread's times move with each recorded post, so only a retry repeats it."""
     return f"<!-- news {sid} {kind} {thread['changed_at'] if thread else '-'} {thread['asked_at'] if thread else '-'} "
@@ -146,12 +116,11 @@ def deliver(conn, stories, sources, repo, gh=gh, now=None, dry_run=False):
         thread = conn.execute("SELECT * FROM threads WHERE story = ?", (sid,)).fetchone()
         old = {r["key"]: r["status"] for r in conn.execute("SELECT * FROM delivered WHERE story = ?", (sid,))}
         ledger = nl.replay(story, items)
-        new = current_state(story, ledger)
-        lines = change_lines(story, ledger, old, new)
-        if lines:
+        new = nd.current_state(story, ledger)
+        if nd.change_lines(story, ledger, old):
             kind, changed_at, asked_at = "changes", now, None
             since = thread["changed_at"] if thread else None
-            body = nd.render(story, ledger, since=since, now=now, changes=lines) + "\n" + FOOTER
+            body = nd.render(story, ledger, old, since=since, now=now) + "\n" + FOOTER
         else:
             changed_at = thread["changed_at"] if thread else f"{story.get('since', now[:10])}T00:00:00Z"
             last = (thread["asked_at"] if thread else None) or changed_at

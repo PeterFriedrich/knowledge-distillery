@@ -16,6 +16,9 @@
 #   manual      never fetched; the owner adds items with `news_fetch.py add`
 #   none        never fetched; listed so its domains get a tier
 #
+# `article` (feed and html_index): the opening tag, or its start, of the element
+# that holds the article. Only its text is stored; without it, the whole page's.
+#
 # Rules kept by the fetcher: robots.txt for our user agent, at least
 # `delay_s` between requests to one host (or the host's Crawl-delay if longer),
 # no Tor and no leak sites. A site that blocks AI or media-monitoring bots by
@@ -124,6 +127,8 @@ tier = "B"
 domains = ["globalnews.ca"]
 fetch = "feed"
 url = "https://globalnews.ca/edmonton/feed/"
+# Only this element is stored: the page also carries reader comments.
+article = '<article class="l-article__text'
 
 [[source]]
 id = "citynews-edmonton"
@@ -134,6 +139,8 @@ fetch = "feed"
 # A site search, because the main feed's 10 entries cover only a few hours.
 # It is worded for the Alberta breach; a new story needs its own search.
 url = "https://edmonton.citynews.ca/?s=alberta+cyberattack&feed=rss2"
+# Only this element is stored: the page also carries other stories' teasers.
+article = "<article"
 
 [[source]]
 id = "bnn"

@@ -192,7 +192,8 @@ def test_manual_and_listed_only_sources_are_never_fetched():
 
 def test_the_digest_shows_changes_contradictions_questions_and_cites_sources():
     led = nl.replay(STORY, _items())
-    md = nd.render(STORY, led, since="2026-12-16T00:00:00Z", now="2026-12-18T12:00:00Z")
+    old = nd.state_at(STORY, _items(), "2026-12-16T00:00:00Z")
+    md = nd.render(STORY, led, old, since="2026-12-16T00:00:00Z", now="2026-12-18T12:00:00Z")
     for heading in ("What changed since", "Contradictions", "Status", "Open questions", "Unmatched"):
         assert f"### {heading}" in md
     changed = md.split("### What changed since")[1].split("###")[0]
@@ -293,7 +294,7 @@ def test_the_350000_estimate_answers_how_many_are_affected():
               text="Alberta cybersecurity incident: it is estimated that approximately 350,000 individuals could be impacted.")
     led = nl.replay(STORY, _items() + [it])
     assert led["facts"]["affected-count"]["status"] == "CONFIRMED"
-    md = nd.render(STORY, led, since="2026-12-19T00:00:00Z", now="2026-12-20T12:00:00Z")
+    md = nd.render(STORY, led, {}, now="2026-12-20T12:00:00Z")
     q = [ln for ln in md.split("### Open questions")[1].split("###")[0].splitlines() if "How many people" in ln]
     assert q and "answered" in q[0] and "350,000" in q[0]
 
@@ -319,8 +320,9 @@ def test_a_status_change_from_a_tier_upgrade_shows_as_changed(tmp_path):
                                   "stated_at": "2026-12-17T00:00:00Z"}, now="2026-12-17T00:00:00Z")
     nf.store_item(conn, SOURCES, {"url": "https://www.cbc.ca/news/x", "source_id": "cbc", "text": BREACH},
                   now="2026-12-19T00:00:00Z")
-    led = nl.replay(STORY, nf.load_items(conn, SOURCES))
-    md = nd.render(STORY, led, since="2026-12-18T00:00:00Z", now="2026-12-19T01:00:00Z")
+    items = nf.load_items(conn, SOURCES)
+    old = nd.state_at(STORY, items, "2026-12-18T00:00:00Z")
+    md = nd.render(STORY, nl.replay(STORY, items), old, since="2026-12-18T00:00:00Z", now="2026-12-19T01:00:00Z")
     assert "UNKNOWN → REPORTED" in md.split("### What changed since")[1].split("###")[0]
 
 
@@ -449,3 +451,63 @@ def test_an_ordinary_official_headline_is_not_fetched():
     index = '<li><a href="/announcements.cfm?xID=5">Alberta invests in rural roads</a></li>'
     items, got = _index_fetch(index, {"https://www.alberta.ca/announcements.cfm?xID=5": "<p>Roads.</p>"})
     assert items == [] and len(got) == 1
+
+
+# --- first scheduled run, 2026-12-24 ---
+
+def _feed_fetch(sid, page):
+    url, logged = "https://news.example/a", []
+    feed = f"<rss><channel><item><title>Alberta government cyberattack</title><link>{url}</link>" \
+           "<description>Alberta cyberattack: people to be contacted soon.</description></item></channel></rss>"
+    http = FakeHTTP({SOURCES["by_id"][sid]["url"]: feed, url: page})
+    http.log = lambda *a: logged.append(a[0])
+    (item,) = nf.fetch_source(SOURCES["by_id"][sid], http, [STORY])
+    return item["text"], logged
+
+
+COMMENT = "Will hundreds of thousands of Albertans hear about the Alberta cyberattack?"
+TEASER = "Alberta data has been leaked online in a massive cyberattack."
+STORY_P = "<p>About 350,000 people are affected by the Alberta cyberattack.</p>"
+
+
+@pytest.mark.parametrize("sid, page", [
+    ("global", f'<div id="menuComments"><p>{COMMENT}</p></div>'
+               f'<article class="l-article__text js-story-text" aria-label="Article text">{STORY_P}</article>'
+               f'<article class="sidebar-widget__card"><p>{TEASER}</p></article>'),
+    ("citynews-edmonton", f"<article>\n{STORY_P}</article><section class=\"top-stories\"><p>{TEASER}</p></section>"),
+])
+def test_comments_and_other_stories_teasers_are_not_the_outlets_reporting(sid, page):
+    # Global's reader comments and CityNews's "Top Stories" were stored as article text, and matched facts.
+    assert nl.match_facts(STORY, COMMENT) and nl.match_facts(STORY, TEASER)
+    text, _ = _feed_fetch(sid, page)
+    assert set(nl.match_facts(STORY, text)) == {"affected-count"}
+
+
+def test_a_page_without_its_article_element_keeps_the_feed_summary_and_says_so():
+    text, logged = _feed_fetch("global", f'<article class="sidebar-widget__card"><p>{TEASER}</p></article>')
+    assert text == "Alberta cyberattack: people to be contacted soon." and "no-article" in logged
+
+
+def test_an_older_article_found_late_is_not_a_change():
+    # CityNews's Dec 16 article, first fetched Dec 24, showed "CLAIMED -> REPORTED" for a fact confirmed on Dec 17.
+    since = "2026-12-23T00:00:00Z"
+    late = dict(_one("late", "citynews-edmonton", "2026-12-16T22:46:00Z",
+                     "Alberta government cyberattack: some personal information of Albertans was accessed."),
+                seen_at="2026-12-24T13:00:00Z")
+    items = _items() + [late]
+    led = nl.replay(STORY, items)
+    assert any(e["item_id"] == "late" for e in led["facts"]["gov-pi-accessed"]["evidence"])
+    md = nd.render(STORY, led, nd.state_at(STORY, items, since), since=since)
+    assert md.split("### What changed since")[1].split("###")[0].splitlines()[1:] == ["- Nothing new.", ""]
+
+
+def test_a_contradiction_already_on_record_is_not_marked_new_when_an_earlier_release_turns_up():
+    since = "2026-12-23T00:00:00Z"
+    late = dict(_one("late", "alberta-news", "2026-12-16T10:00:00Z",
+                     "Alberta government cyberattack: some personal information of Albertans was accessed."),
+                seen_at="2026-12-24T13:00:00Z")
+    items = _items() + [late]
+    led = nl.replay(STORY, items)
+    assert [c["item_id"] for c in led["contradictions"]] == ["late"]
+    assert "**NEW**" not in nd.render(STORY, led, nd.state_at(STORY, items, since), since=since)
+    assert "**NEW**" in nd.render(STORY, led, {})

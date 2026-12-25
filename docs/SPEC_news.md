@@ -83,6 +83,11 @@ sites, ever.
   syndicator counts as CP only if the text carries the CP credit.
 - A `page` source whose text changed becomes a new row, so a quiet edit to an
   official page shows up.
+- An outlet's page also carries reader comments and other stories' headlines,
+  which are not its reporting on that link. A source with `article` in
+  `config/news/sources.toml` (Global, CityNews Edmonton) stores only that
+  element. A page without it, such as a video page, keeps the feed's title and
+  summary, logged as `no-article`. Any other feed source stores the whole page.
 - Dates: a feed entry's own date; for an `html_index` link, the date printed
   just before it on the index (alberta.ca release pages carry none); else
   `page_date` (page metadata, then the first long-form date). An undated item
@@ -109,8 +114,9 @@ and the evals can replay a timeline.
 
 ## Digest
 
-Sections, in order: what changed since the last digest; contradictions (a new
-one is marked NEW); the status table; open questions (answered, partial,
+Sections, in order: what changed since the last digest (each fact's status now
+against its status on the items held then, so an older article found late is
+not a change by itself); contradictions (a new one is marked NEW); the status table; open questions (answered, partial,
 open); unmatched items; Tier D leads; the last fetch run, with failures. Every
 line that states something links its source. `--dry-run` prints and writes
 nothing.
@@ -122,6 +128,8 @@ nothing.
 - The relevance gate lets unrelated posts from an on-topic feed through (the
   privacy commissioner's other news). They show under Unmatched: noisy, but
   by design.
+- Related headlines printed inside a Global article's own element are still
+  stored with it.
 - Keyword matching misses paraphrase. The owner's check-ins are the measure.
 - The fixture timeline assumes hours where the source gives only a day.
 

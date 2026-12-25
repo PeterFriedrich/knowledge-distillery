@@ -8,6 +8,7 @@ import pytest
 from test_news import SOURCES, STORY, _items
 
 import news_deliver as nv
+import news_digest as nd
 import news_export as nx
 import news_fetch as nf
 import news_run as nr
@@ -88,10 +89,10 @@ def test_an_answered_question_is_named(tmp_path):
     _deliver(conn, gh)
     conn.execute("INSERT INTO delivered VALUES ('x', 'y', 'z')")  # another story's rows stay out of it
     led = nv.nl.replay(STORY, nf.load_items(conn, SOURCES))
-    old = nv.current_state(STORY, led)
+    old = nd.current_state(STORY, led)
     for f in q["answered_by"]:
         led["facts"][f]["status"] = "CONFIRMED"
-    lines = nv.change_lines(STORY, led, old, nv.current_state(STORY, led))
+    lines = nd.change_lines(STORY, led, old)
     assert any("Question answered" in ln and q["text"] in ln for ln in lines)
 
 
